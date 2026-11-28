@@ -4,7 +4,11 @@ $(document).ready(function() {
         const d = $(this).data();
         $('#idCentro').val(d.id);
         $('input[name="nombre_centro"]').val(d.nombre);
-        $('input[name="nit"]').val(d.nit);
+        $('input[name="nit"]').val($(this).attr('data-nit'));
+        // attr (no .data()) para conservar los ceros iniciales del código REPS
+        $('input[name="codigo_habilitacion"]').val($(this).attr('data-reps') || '');
+        $('input[name="email"]').val($(this).attr('data-email') || '');
+        $('input[name="telefono"]').val($(this).attr('data-tel') || '');
         $('input[name="ciudad"]').val(d.ciudad);
         $('input[name="direccion"]').val(d.direccion);
         

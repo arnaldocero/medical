@@ -1,6 +1,6 @@
 $(document).ready(function () {
     // Inicializar Select2 estándar
-    $('.select2').select2({ theme: 'bootstrap4' });
+    $('select.select2').select2({ theme: 'bootstrap4' });
 
     // Configurar buscador en vivo de fármacos
     $('#buscadorMedicamento').select2({

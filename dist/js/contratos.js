@@ -29,8 +29,8 @@ $(document).ready(function () {
                 "render": function (data, type, row) {
                     const esActivo = parseInt(row.estado) === 1;
                     const btnEstado = esActivo
-                        ? `<button class="btn btn-secondary btn-sm btnStatus" data-id="${row.id}" data-estado="0" title="Suspender Contrato"><i class="fas fa-lock"></i></button>`
-                        : `<button class="btn btn-success btn-sm btnStatus" data-id="${row.id}" data-estado="1" title="Reactivar Contrato"><i class="fas fa-lock-open"></i></button>`;
+                        ? `<button class="btn btn-secondary btn-sm btnStatusContrato" data-id="${row.id}" data-estado="0" title="Suspender Contrato"><i class="fas fa-lock"></i></button>`
+                        : `<button class="btn btn-success btn-sm btnStatusContrato" data-id="${row.id}" data-estado="1" title="Reactivar Contrato"><i class="fas fa-lock-open"></i></button>`;
 
                     return `<div class="text-center">${btnEstado}</div>`;
                 }
@@ -61,7 +61,7 @@ $(document).ready(function () {
     });
 
     // Cambiar Estado del Contrato de Forma Inmediata
-    $(document).on('click', '.btnStatus', function () {
+    $(document).on('click', '.btnStatusContrato', function () {
         const id = $(this).data('id');
         const nuevo = $(this).data('estado');
 

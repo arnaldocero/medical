@@ -16,6 +16,44 @@ if (!isset($_SESSION['id']) || !isset($_SESSION['clinica'])) {
 }
 
 require_once '../config/db.php'; 
+require_once '../config/rips.php';
+
+/** Clasificación RIPS y precio del formulario, validados contra las tablas oficiales. Devuelve [datos, error]. */
+function datosRipsServicioPost(PDO $pdo): array
+{
+    $tipo = $_POST['tipo_rips'] ?? 'consulta';
+    $d = [
+        'tipo_rips' => $tipo,
+        'grupo_servicios' => $_POST['grupo_servicios'] ?? '01',
+        'cod_servicio' => trim($_POST['cod_servicio'] ?? '') ?: null,
+        'modalidad' => $_POST['modalidad'] ?? '01',
+        'via_ingreso' => $_POST['via_ingreso'] ?? '02',
+        'tipo_os' => trim($_POST['tipo_os'] ?? '') ?: null,
+        'precio_base' => max(0, round(floatval($_POST['precio_base'] ?? 0))),
+    ];
+    if (!isset(RIPS_TIPOS_SERVICIO[$tipo])) {
+        return [$d, 'Seleccione cómo se reporta el servicio en el RIPS.'];
+    }
+    if ($tipo === 'otro') {
+        if (!codigoEnCatalogo($pdo, 'TipoOtrosServicios', $d['tipo_os'])) {
+            return [$d, 'Seleccione el tipo de otro servicio.'];
+        }
+        $d['cod_servicio'] = null;
+    } else {
+        $d['tipo_os'] = null;
+        if (!codigoEnCatalogo($pdo, 'GrupoServicios', $d['grupo_servicios']) || !codigoEnCatalogo($pdo, 'ModalidadAtencion', $d['modalidad'])
+            || !codigoEnCatalogo($pdo, 'ViaIngresoUsuario', $d['via_ingreso'])) {
+            return [$d, 'La clasificación RIPS del servicio no es válida.'];
+        }
+        if (!codigoEnCatalogo($pdo, 'Servicios', $d['cod_servicio'])) {
+            return [$d, 'Seleccione el servicio habilitado (REPS) al que corresponde.'];
+        }
+        if (extraCatalogoRips($pdo, 'Servicios', $d['cod_servicio']) !== $d['grupo_servicios']) {
+            return [$d, 'El servicio habilitado elegido no pertenece al grupo de servicios seleccionado.'];
+        }
+    }
+    return [$d, null];
+}
 
 $action = $_POST['action'] ?? '';
 $clinica_id = intval($_SESSION['clinica']);
@@ -25,7 +63,8 @@ if (ob_get_length()) ob_clean();
 try {
     // --- ACCIÓN: LISTAR SERVICIOS/CUPS ---
     if ($action === 'listar') {
-        $query = "SELECT id, codigo_cups, nombre_servicio, estado, created_at 
+        $query = "SELECT id, codigo_cups, nombre_servicio, estado, created_at,
+                         tipo_rips, grupo_servicios, cod_servicio, modalidad, via_ingreso, tipo_os, precio_base 
                   FROM servicios 
                   WHERE clinica_id = ? 
                   ORDER BY codigo_cups ASC";
@@ -44,6 +83,11 @@ try {
             echo json_encode(["status" => "warning", "message" => "Todos los campos son obligatorios."]);
             exit();
         }
+        [$rips, $errorRips] = datosRipsServicioPost($pdo);
+        if ($errorRips) {
+            echo json_encode(["status" => "warning", "message" => $errorRips]);
+            exit();
+        }
 
         // Validar duplicado de CUPS en la misma clínica
         $stmtCheck = $pdo->prepare("SELECT id FROM servicios WHERE codigo_cups = ? AND clinica_id = ?");
@@ -53,8 +97,9 @@ try {
             exit();
         }
 
-        $stmt = $pdo->prepare("INSERT INTO servicios (clinica_id, codigo_cups, nombre_servicio, estado) VALUES (?, ?, ?, 1)");
-        $stmt->execute([$clinica_id, $codigo_cups, $nombre_servicio]);
+        $stmt = $pdo->prepare("INSERT INTO servicios (clinica_id, codigo_cups, nombre_servicio, tipo_rips, grupo_servicios, cod_servicio, modalidad, via_ingreso, tipo_os, precio_base, estado)
+                               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)");
+        $stmt->execute(array_merge([$clinica_id, $codigo_cups, $nombre_servicio], array_values($rips)));
 
         echo json_encode(["status" => "success", "message" => "Servicio CUPS registrado con éxito."]);
         exit();
@@ -70,6 +115,11 @@ try {
             echo json_encode(["status" => "warning", "message" => "Parámetros incompletos."]);
             exit();
         }
+        [$rips, $errorRips] = datosRipsServicioPost($pdo);
+        if ($errorRips) {
+            echo json_encode(["status" => "warning", "message" => $errorRips]);
+            exit();
+        }
 
         // Validar que el CUPS no lo tenga otro servicio de la misma clínica
         $stmtCheck = $pdo->prepare("SELECT id FROM servicios WHERE codigo_cups = ? AND clinica_id = ? AND id != ?");
@@ -79,8 +129,9 @@ try {
             exit();
         }
 
-        $stmt = $pdo->prepare("UPDATE servicios SET codigo_cups = ?, nombre_servicio = ? WHERE id = ? AND clinica_id = ?");
-        $stmt->execute([$codigo_cups, $nombre_servicio, $id, $clinica_id]);
+        $stmt = $pdo->prepare("UPDATE servicios SET codigo_cups = ?, nombre_servicio = ?, tipo_rips = ?, grupo_servicios = ?, cod_servicio = ?, modalidad = ?,
+                                      via_ingreso = ?, tipo_os = ?, precio_base = ? WHERE id = ? AND clinica_id = ?");
+        $stmt->execute(array_merge([$codigo_cups, $nombre_servicio], array_values($rips), [$id, $clinica_id]));
 
         echo json_encode(["status" => "success", "message" => "Servicio actualizado correctamente."]);
         exit();
@@ -105,7 +156,7 @@ try {
 
         try {
             $stmt = $pdo->prepare("DELETE FROM servicios WHERE id = ? AND clinica_id = ?");
-            $stmt->execute([id, $clinica_id]);
+            $stmt->execute([$id, $clinica_id]);
             echo json_encode(["status" => "success", "message" => "Servicio eliminado del portafolio."]);
         } catch (PDOException $e) {
             echo json_encode(["status" => "error", "message" => "No se puede eliminar. Este servicio ya cuenta con un historial transaccional o tarifas asociadas."]);

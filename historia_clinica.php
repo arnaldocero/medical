@@ -9,6 +9,7 @@ include 'layout/header.php';
 include 'layout/nav.php';
 include 'layout/sidebar.php';
 require_once 'config/db.php';
+require_once 'config/rips.php';
 
 $cita_id = $_GET['cita_id'] ?? '';
 
@@ -404,6 +405,45 @@ $campos_formato  = $formato['campos'];
                                     </div>
                                     <input type="hidden" id="diagnostico_id" name="diagnostico_id" value="" required>
                                     <div id="resultados_cie10" class="list-group position-absolute w-100 shadow" style="z-index: 1050; display: none; max-height: 250px; overflow-y: auto;"></div>
+                                </div>
+
+                                <!-- Datos que exige el RIPS (Resolución 948 de 2026) -->
+                                <div class="row">
+                                    <div class="col-md-4 form-group">
+                                        <label>Tipo de diagnóstico principal <span class="text-danger">*</span></label>
+                                        <select name="tipo_diagnostico" class="form-control" required>
+                                            <?= opcionesCatalogoRips($pdo, 'RIPSTipoDiagnosticoPrincipalVersion2', '01') ?>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4 form-group">
+                                        <label>Finalidad de la consulta <span class="text-danger">*</span></label>
+                                        <select name="finalidad" class="form-control" required>
+                                            <?= opcionesCatalogoRips($pdo, 'RIPSFinalidadConsultaVersion2', '15') ?>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4 form-group">
+                                        <label>Causa que motiva la atención <span class="text-danger">*</span></label>
+                                        <select name="causa_atencion" class="form-control" required>
+                                            <?= opcionesCatalogoRips($pdo, 'RIPSCausaExternaVersion2', '38') ?>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <?php for ($r = 1; $r <= 3; $r++): ?>
+                                    <div class="col-md-4 form-group position-relative">
+                                        <label>Diagnóstico relacionado <?= $r ?> <small class="text-muted">(opcional)</small></label>
+                                        <input type="text" class="form-control buscar-cie-rel" data-destino="#diagnostico_rel<?= $r ?>_id" placeholder="Código o nombre CIE-10" autocomplete="off">
+                                        <input type="hidden" name="diagnostico_rel<?= $r ?>_id" id="diagnostico_rel<?= $r ?>_id" value="">
+                                        <div class="list-group position-absolute w-100 shadow resultados-cie-rel" style="z-index: 1050; display: none; max-height: 220px; overflow-y: auto;"></div>
+                                    </div>
+                                    <?php endfor; ?>
+                                </div>
+                                <div class="form-group">
+                                    <label>¿Se expide incapacidad?</label>
+                                    <select name="incapacidad" class="form-control" style="max-width: 160px;">
+                                        <option value="NO">No</option>
+                                        <option value="SI">Sí</option>
+                                    </select>
                                 </div>
                             </div>
 

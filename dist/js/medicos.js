@@ -39,6 +39,8 @@ $(document).ready(function () {
                             data-user="${row.usuario}"
                             data-rol="${row.rol_id}"
                             data-licencia="${row.licencia_medica}"
+                            data-tipodoc="${row.tipo_documento || 'CC'}"
+                            data-documento="${row.numero_documento || ''}"
                             data-especialidad="${row.especialidad_id}"
                             data-universidad="${row.universidad_egreso || ''}"
                             data-experiencia="${row.anos_experiencia || 0}">
@@ -75,7 +77,7 @@ $(document).ready(function () {
     $('#tablaMedicos').on('click', '.btnEditarMedico', function () {
         const id = $(this).data('id');$('#actionMedico').val('editar');
         $('#usuario_id').val(id);
-        $('#nombre').val($(this).data('nombre'));$('#email').val($(this).data('email'));$('#usuario').val($(this).data('user'));$('#rol_id').val($(this).data('rol'));$('#licencia_medica').val($(this).data('licencia'));$('#especialidad_id').val($(this).data('especialidad'));$('#universidad_egreso').val($(this).data('universidad'));$('#anos_experiencia').val($(this).data('experiencia'));$('#password').attr('required', false).val('');
+        $('#nombre').val($(this).data('nombre'));$('#email').val($(this).data('email'));$('#usuario').val($(this).data('user'));$('#rol_id').val($(this).data('rol'));$('#licencia_medica').val($(this).attr('data-licencia'));$('#tipo_documento_medico').val($(this).attr('data-tipodoc'));$('#numero_documento_medico').val($(this).attr('data-documento'));$('#especialidad_id').val($(this).data('especialidad'));$('#universidad_egreso').val($(this).data('universidad'));$('#anos_experiencia').val($(this).data('experiencia'));$('#password').attr('required', false).val('');
         $('#passHelp').removeClass('d-none');
         $('#modalTitleMedico').html('<i class="fas fa-user-edit"></i> Modificar Médico');
         

@@ -1,100 +1,145 @@
-$(document).ready(function() {
-    
-    // 1. Cargar las consultas por AJAX según el rango de fechas
-$('#btnBuscarAtenciones').on('click', function() {
-    const fechaInicio = $('#fecha_inicio').val();
-    const fechaFin = $('#fecha_fin').val();
+$(document).ready(function () {
+    if (!$('#paginaRips').length) return;
 
-    $.ajax({
-        url: 'ajax/generar_rips_action.php',
-        type: 'GET',
-        dataType: 'json',
-        data: { 
-            action: 'listar_atenciones', 
-            fecha_inicio: fechaInicio, 
-            fecha_fin: fechaFin 
-        },
-        beforeSend: function() {
-            $('#cuerpoRips').html('<tr><td colspan="6" class="text-center py-4"><i class="fas fa-spinner fa-spin fa-2x text-indigo"></i> <br>Buscando registros...</td></tr>');
-            $('#btnGenerarJSON').prop('disabled', true);
-        },
-        success: function(res) {
-            $('#cuerpoRips').empty();
-            if(res.status === 'success' && res.data.length > 0) {
-                res.data.forEach(function(item) {
-                    $('#cuerpoRips').append(`
-                        <tr>
-                            <td><input type="checkbox" class="checkItem" value="${item.historia_id}"></td>
-                            <td>${item.fecha_atencion} ${item.hora_inicio}</td>
-                            <td><code>${item.documento_identidad}</code></td>
-                            <td class="text-uppercase">${item.paciente}</td>
-                            <td><strong>${item.codigo_cie10}</strong> - ${item.nombre_diagnostico}</td>
-                            <td>${item.medico}</td>
-                        </tr>
-                    `);
-                });
-                $('#btnGenerarJSON').prop('disabled', false);
-            } else {
-                let mensaje = res.message ? res.message : 'No se encontraron atenciones médicas cerradas en este rango de fechas.';
-                $('#cuerpoRips').html(`<tr><td colspan="6" class="text-center text-muted py-4">${mensaje}</td></tr>`);
+    const url = 'ajax/generar_rips_action.php';
+    const esc = (t) => $('<div>').text(t == null ? '' : String(t)).html();
+    const pesos = (v) => '$ ' + Math.round(parseFloat(v || 0)).toLocaleString('es-CO');
+    let documentoActual = null;
+
+    function buscar() {
+        $.ajax({
+            url: url,
+            type: 'GET',
+            dataType: 'json',
+            data: { action: 'listar', fecha_inicio: $('#fecha_inicio').val(), fecha_fin: $('#fecha_fin').val() },
+            beforeSend: function () {
+                $('#cuerpoRips').html('<tr><td colspan="7" class="text-center py-4"><i class="fas fa-spinner fa-spin fa-2x text-indigo"></i><br>Validando documentos...</td></tr>');
+            },
+            success: function (res) {
+                if (res.status !== 'success') {
+                    $('#cuerpoRips').html(`<tr><td colspan="7" class="text-center text-danger py-4">${esc(res.message)}</td></tr>`);
+                    return;
+                }
+                if (!res.data.length) {
+                    $('#cuerpoRips').html('<tr><td colspan="7" class="text-center text-muted py-4">No hay facturas ni notas crédito en este periodo.</td></tr>');
+                    return;
+                }
+                $('#cuerpoRips').html(res.data.map(fila).join(''));
+            },
+            error: function () {
+                $('#cuerpoRips').html('<tr><td colspan="7" class="text-center text-danger py-4">No se pudo consultar el servidor.</td></tr>');
             }
-        },
-        error: function(xhr, status, errorThrown) {
-            let mensajeError = "Error desconocido.";
-            
-            if (xhr.status === 0) {
-                mensajeError = "No se pudo conectar al servidor. Verifique su red.";
-            } else if (xhr.status == 404) {
-                mensajeError = "El archivo controlador no fue encontrado (Error 404). Verifique la ruta de la URL.";
-            } else if (xhr.status == 500) {
-                mensajeError = "Error interno del servidor (Error 500). Hay un problema en el código PHP.";
-            } else if (status === 'parsererror') {
-                mensajeError = "Error de parseo JSON. El servidor respondió con texto plano o un error PHP mal formateado.";
-            } else if (status === 'timeout') {
-                mensajeError = "Tiempo de espera agotado.";
-            }
-
-            // Mostramos el detalle técnico exacto en la tabla para que sepas qué pasó de inmediato
-            $('#cuerpoRips').html(`
-                <tr>
-                    <td colspan="6" class="text-center text-danger py-4">
-                        <i class="fas fa-exclamation-triangle fa-2x"></i> <br>
-                        <strong>${mensajeError}</strong> <br>
-                        <small class="text-muted">Detalle técnico: ${errorThrown || 'Sin texto de error'} - Código HTTP: ${xhr.status}</small>
-                        <hr class="w-50">
-                        <div class="text-left bg-light p-2 mx-auto rounded" style="max-width: 600px; font-family: monospace; font-size: 11px; white-space: pre-wrap; overflow-x: auto;">${xhr.responseText ? xhr.responseText.substring(0, 400) : 'Sin respuesta de texto'}</div>
-                    </td>
-                </tr>
-            `);
-        }
-    });
-});
-
-    // 2. Control del Checkbox Maestro (Seleccionar/Deseleccionar todo)
-    $('#checkTodos').on('change', function() {
-        $('.checkItem').prop('checked', $(this).prop('checked'));
-    });
-
-    // 3. Procesar y Descargar el archivo JSON de RIPS
-    $('#btnGenerarJSON').on('click', function() {
-        let seleccionados = [];
-        $('.checkItem:checked').each(function() {
-            seleccionados.push($(this).val());
         });
+    }
 
-        if (seleccionados.length === 0) {
-            Swal.fire('Atención', 'Por favor, seleccione al menos una consulta médica de la lista.', 'warning');
-            return;
+    function fila(d) {
+        const esNota = !!d.nota_id;
+        const tipo = esNota
+            ? `<span class="badge badge-warning">Nota crédito</span> <strong>${esc(d.numero)}</strong><small class="d-block text-muted">Factura ${esc(d.factura)}</small>`
+            : `<span class="badge badge-primary">Factura</span> <strong>${esc(d.numero)}</strong>` + (d.estado === 'ANULADA' ? ' <span class="badge badge-danger">ANULADA</span>' : '');
+        let estado;
+        if (parseInt(d.errores) > 0) {
+            estado = `<span class="badge badge-danger"><i class="fas fa-times-circle"></i> ${d.errores} error(es)</span>`;
+        } else {
+            estado = '<span class="badge badge-success"><i class="fas fa-check-circle"></i> Listo</span>'
+                + (parseInt(d.avisos) > 0 ? ` <span class="badge badge-warning">${d.avisos} aviso(s)</span>` : '');
         }
+        if (d.generado) {
+            estado += `<small class="d-block text-muted">Descargado ${esc(d.generado)}</small>`;
+        }
+        const cuv = d.cuv
+            ? `<small class="text-success text-monospace" title="${esc(d.cuv)}"><i class="fas fa-shield-alt"></i> ${esc(d.cuv.substring(0, 12))}…</small>`
+            : (d.generado ? `<button class="btn btn-outline-secondary btn-xs btnCuv" data-factura="${d.factura_id}" data-nota="${d.nota_id || ''}">Registrar CUV</button>` : '<small class="text-muted">—</small>');
+        const datos = `data-factura="${d.factura_id}" data-nota="${d.nota_id || ''}" data-numero="${esc(d.numero)}"`;
+        const descargar = parseInt(d.errores) > 0 ? '' : `<button class="btn btn-success btn-sm btnDescargar" ${datos} title="Descargar JSON"><i class="fas fa-download"></i></button>`;
+        return `<tr>
+            <td>${tipo}</td>
+            <td>${esc(d.fecha_txt)}</td>
+            <td class="text-uppercase">${esc(d.paciente)}</td>
+            <td class="text-right">${pesos(d.total)}</td>
+            <td>${estado}</td>
+            <td>${cuv}</td>
+            <td class="text-center text-nowrap">
+                <button class="btn btn-info btn-sm btnValidar" ${datos} title="Ver validación y vista previa"><i class="fas fa-clipboard-check"></i></button>
+                ${descargar}
+            </td>
+        </tr>`;
+    }
 
-        // Crear un formulario virtual e invisible para forzar la descarga binaria del stream JSON
-        let form = $('<form>', { action: 'ajax/generar_rips_action.php', method: 'POST' });
-        form.append($('<input>', { type: 'hidden', name: 'action', value: 'descargar_rips' }));
+    $('#formFiltroRips').on('submit', function (e) {
+        e.preventDefault();
+        buscar();
+    });
+
+    // Validación detallada
+    $(document).on('click', '.btnValidar', function () {
+        documentoActual = { factura_id: $(this).data('factura'), nota_id: $(this).data('nota') || '' };
+        $('#ripsDocumento').text($(this).data('numero'));
+        $('#ripsErrores, #ripsAvisos').empty();
+        $('#ripsVistaPrevia').hide().text('');
+        $('#btnDescargarDesdeModal').hide();
+        $('#modalValidacionRips').modal('show');
+        $.getJSON(url, $.extend({ action: 'validar' }, documentoActual), function (res) {
+            if (res.status !== 'success') {
+                $('#ripsErrores').html(`<div class="alert alert-danger">${esc(res.message)}</div>`);
+                return;
+            }
+            if (res.errores.length) {
+                $('#ripsErrores').html('<div class="alert alert-danger"><strong><i class="fas fa-times-circle"></i> Corrija estos datos para poder generar el RIPS:</strong><ul class="mb-0 mt-2">'
+                    + res.errores.map(e => `<li>${esc(e)}</li>`).join('') + '</ul></div>');
+            }
+            if (res.avisos.length) {
+                $('#ripsAvisos').html('<div class="alert alert-warning"><strong><i class="fas fa-exclamation-triangle"></i> Revise:</strong><ul class="mb-0 mt-2">'
+                    + res.avisos.map(e => `<li>${esc(e)}</li>`).join('') + '</ul></div>');
+            }
+            if (res.json) {
+                if (!res.avisos.length) {
+                    $('#ripsAvisos').html('<div class="alert alert-success mb-2"><i class="fas fa-check-circle"></i> El RIPS cumple las validaciones del sistema.</div>');
+                }
+                $('#ripsVistaPrevia').text(res.json).show();
+                $('#btnDescargarDesdeModal').show();
+            }
+        });
+    });
+
+    function descargar(doc) {
+        const form = $('<form>', { action: url, method: 'POST' });
+        form.append($('<input>', { type: 'hidden', name: 'action', value: 'descargar' }));
         form.append($('<input>', { type: 'hidden', name: 'csrf_token', value: $('meta[name=csrf-token]').attr('content') }));
-        form.append($('<input>', { type: 'hidden', name: 'historias_ids', value: JSON.stringify(seleccionados) }));
-        
+        form.append($('<input>', { type: 'hidden', name: 'factura_id', value: doc.factura_id }));
+        form.append($('<input>', { type: 'hidden', name: 'nota_id', value: doc.nota_id }));
         $('body').append(form);
         form.submit();
         form.remove();
+        setTimeout(buscar, 1500);
+    }
+    $(document).on('click', '.btnDescargar', function () {
+        descargar({ factura_id: $(this).data('factura'), nota_id: $(this).data('nota') || '' });
     });
+    $('#btnDescargarDesdeModal').on('click', function () {
+        if (documentoActual) descargar(documentoActual);
+    });
+
+    // CUV devuelto por el MUV
+    $(document).on('click', '.btnCuv', function () {
+        const doc = { factura_id: $(this).data('factura'), nota_id: $(this).data('nota') || '' };
+        Swal.fire({
+            title: 'Registrar CUV',
+            text: 'Pegue el Código Único de Validación que entregó el MUV del Ministerio.',
+            input: 'text',
+            inputAttributes: { maxlength: 120, autocapitalize: 'off' },
+            customClass: { input: 'no-mayusculas' },
+            showCancelButton: true,
+            confirmButtonText: 'Guardar',
+            cancelButtonText: 'Cancelar'
+        }).then(function (r) {
+            if (!r.isConfirmed) return;
+            $.post(url, $.extend({ action: 'registrar_cuv', cuv: r.value }, doc), function (res) {
+                Swal.fire(res.status === 'success' ? 'Listo' : 'Atención', res.message, res.status === 'success' ? 'success' : 'warning');
+                if (res.status === 'success') buscar();
+            }, 'json');
+        });
+    });
+
+    buscar();
 });

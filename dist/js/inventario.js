@@ -35,8 +35,8 @@ $(document).ready(function () {
                         <div class="btn-group">
                             <button class="btn btn-xs btn-success btnEntrada" data-id="${data.id_articulo}" data-nombre="${data.nombre}" data-stock="${data.stock_actual}" title="Entrada de Stock"><i class="fas fa-plus-square"></i></button>
                             <button class="btn btn-xs btn-warning text-white btnSalida" data-id="${data.id_articulo}" data-nombre="${data.nombre}" data-stock="${data.stock_actual}" title="Salida de Stock"><i class="fas fa-minus-square"></i></button>
-                            <button class="btn btn-xs btn-info btnEditar" data-id="${data.id_articulo}" title="Editar Ficha"><i class="fas fa-edit"></i></button>
-                            <button class="btn btn-xs btn-danger btnEliminar" data-id="${data.id_articulo}" data-nombre="${data.nombre}" title="Eliminar de Inventario"><i class="fas fa-trash"></i></button>
+                            <button class="btn btn-xs btn-info btnEditarArticulo" data-id="${data.id_articulo}" title="Editar Ficha"><i class="fas fa-edit"></i></button>
+                            <button class="btn btn-xs btn-danger btnEliminarArticulo" data-id="${data.id_articulo}" data-nombre="${data.nombre}" title="Eliminar de Inventario"><i class="fas fa-trash"></i></button>
                         </div>
                     `;
                 }
@@ -67,7 +67,7 @@ $(document).ready(function () {
     });
 
     // 3. Capturar click de Edición
-    $(document).on('click', '.btnEditar', function () {
+    $(document).on('click', '.btnEditarArticulo', function () {
         let id = $(this).data('id');
         $.ajax({
             url: actionUrl,
@@ -122,7 +122,7 @@ $(document).ready(function () {
     }
 
     // 4. Capturar click para Eliminación del elemento
-    $(document).on('click', '.btnEliminar', function () {
+    $(document).on('click', '.btnEliminarArticulo', function () {
         let id = $(this).data('id');
         let nombre = $(this).data('nombre');
         

@@ -44,6 +44,30 @@ if ($cita_id === 0 || $paciente_id === 0 || empty($motivo_consulta) || $diagnost
     exit();
 }
 
+// DATOS DEL RIPS: finalidad, causa, tipo de diagnóstico, relacionados e incapacidad (tablas oficiales)
+require_once '../config/rips.php';
+$finalidad = trim($_POST['finalidad'] ?? '');
+$causa_atencion = trim($_POST['causa_atencion'] ?? '');
+$tipo_diagnostico = trim($_POST['tipo_diagnostico'] ?? '');
+$incapacidad = ($_POST['incapacidad'] ?? 'NO') === 'SI' ? 'SI' : 'NO';
+if (!codigoEnCatalogo($pdo, 'RIPSFinalidadConsultaVersion2', $finalidad)
+    || !codigoEnCatalogo($pdo, 'RIPSCausaExternaVersion2', $causa_atencion)
+    || !codigoEnCatalogo($pdo, 'RIPSTipoDiagnosticoPrincipalVersion2', $tipo_diagnostico)) {
+    echo json_encode(['status' => 'warning', 'message' => 'Seleccione la finalidad de la consulta, la causa de la atención y el tipo de diagnóstico.']);
+    exit();
+}
+$diagnosticosRel = [];
+for ($r = 1; $r <= 3; $r++) {
+    $diagnosticosRel[$r] = intval($_POST["diagnostico_rel{$r}_id"] ?? 0) ?: null;
+}
+$idsDiagnosticos = array_values(array_unique(array_filter(array_merge([$diagnostico_id], $diagnosticosRel))));
+$stmtDx = $pdo->prepare("SELECT COUNT(*) FROM diagnosticos WHERE estado = 1 AND id IN (" . implode(',', array_fill(0, count($idsDiagnosticos), '?')) . ")");
+$stmtDx->execute($idsDiagnosticos);
+if ((int) $stmtDx->fetchColumn() !== count($idsDiagnosticos)) {
+    echo json_encode(['status' => 'warning', 'message' => 'Alguno de los diagnósticos seleccionados no es válido.']);
+    exit();
+}
+
 // La cita debe ser del médico en sesión, del paciente indicado y de su sede de trabajo
 $stmtCita = $pdo->prepare("SELECT centro_id FROM citas_medicas WHERE id = ? AND medico_id = ? AND paciente_id = ? AND clinica_id = ?");
 $stmtCita->execute([$cita_id, intval($_SESSION['id']), $paciente_id, intval($_SESSION['clinica'])]);
@@ -148,14 +172,16 @@ try {
     $sqlHC = "INSERT INTO historias_clinicas (
         cita_id, paciente_id, medico_id, formato_id, motivo_consulta, enfermedad_actual, 
         presion_arterial, frecuencia_cardiaca, temperatura, saturacion_oxigeno, 
-        peso, estatura, imc, examen_physical, diagnostico_id, tratamiento
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-    
+        peso, estatura, imc, examen_physical, diagnostico_id, tratamiento,
+        finalidad, causa_atencion, tipo_diagnostico, diagnostico_rel1_id, diagnostico_rel2_id, diagnostico_rel3_id, incapacidad
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
     $stmtHC = $pdo->prepare($sqlHC);
     $stmtHC->execute([
         $cita_id, $paciente_id, $medico_usuario_id, $formato_id, $motivo_consulta, $enfermedad_actual,
         $presion_arterial, $frecuencia_cardiaca, $temperatura, $saturacion_oxigeno,
-        $peso, $estatura, $imc, $examen_fisico, $diagnostico_id, ($tratamiento !== '' ? $tratamiento : null)
+        $peso, $estatura, $imc, $examen_fisico, $diagnostico_id, ($tratamiento !== '' ? $tratamiento : null),
+        $finalidad, $causa_atencion, $tipo_diagnostico, $diagnosticosRel[1], $diagnosticosRel[2], $diagnosticosRel[3], $incapacidad
     ]);
     
     // CAPTURA RELACIONAL: Extrae el ID asignado a la historia clínica que se acaba de crear

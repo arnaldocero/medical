@@ -111,7 +111,7 @@ $usuarios = $stmt->fetchAll();
 
                                 <!-- Botón Eliminar -->
                                 <?php if (puedeUsuarios('eliminar')): ?>
-                                    <button class="btn btn-danger btn-sm btnEliminar" data-id="<?= $u['id'] ?>" data-nombre="<?= htmlspecialchars($u['nombre']) ?>"><i class="fas fa-trash"></i></button>
+                                    <button class="btn btn-danger btn-sm btnEliminarUsuario" data-id="<?= $u['id'] ?>" data-nombre="<?= htmlspecialchars($u['nombre']) ?>"><i class="fas fa-trash"></i></button>
                                 <?php endif; ?>
                                 <?php endif; ?>
                             </td>

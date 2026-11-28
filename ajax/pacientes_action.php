@@ -20,6 +20,45 @@ $action = $_GET['action'] ?? $_POST['action'] ?? '';
 $clinica_id = intval($_SESSION['clinica']);
 
 /**
+ * Datos del paciente que exige el RIPS, validados contra las tablas oficiales.
+ * Devuelve [datos, mensajeError|null].
+ */
+function datosRipsPacientePost(PDO $pdo): array
+{
+    require_once __DIR__ . '/../config/rips.php';
+    $d = [
+        'tipo_documento' => strtoupper(trim($_POST['tipo_documento'] ?? 'CC')),
+        'tipo_usuario' => trim($_POST['tipo_usuario'] ?? '') ?: null,
+        'pais_residencia' => trim($_POST['pais_residencia'] ?? '') ?: '170',
+        'municipio_residencia' => trim($_POST['municipio_residencia'] ?? '') ?: null,
+        'zona_residencia' => trim($_POST['zona_residencia'] ?? '') ?: null,
+        'pais_origen' => trim($_POST['pais_origen'] ?? '') ?: '170',
+    ];
+    if (!codigoEnCatalogo($pdo, 'TipoIdPISIS', $d['tipo_documento'])) {
+        return [$d, 'Seleccione un tipo de documento válido.'];
+    }
+    if ($d['tipo_usuario'] !== null && !codigoEnCatalogo($pdo, 'RIPSTipoUsuarioVersion2', $d['tipo_usuario'])) {
+        return [$d, 'El tipo de usuario no es válido.'];
+    }
+    if (!codigoEnCatalogo($pdo, 'Pais', $d['pais_residencia']) || !codigoEnCatalogo($pdo, 'Pais', $d['pais_origen'])) {
+        return [$d, 'El país de residencia u origen no es válido.'];
+    }
+    if ($d['pais_residencia'] === '170') {
+        if ($d['municipio_residencia'] !== null && !codigoEnCatalogo($pdo, 'Municipio', $d['municipio_residencia'])) {
+            return [$d, 'El municipio de residencia no es válido.'];
+        }
+        if ($d['zona_residencia'] !== null && !codigoEnCatalogo($pdo, 'ZonaVersion2', $d['zona_residencia'])) {
+            return [$d, 'La zona de residencia no es válida.'];
+        }
+    } else {
+        // Municipio y zona solo aplican a residentes en Colombia
+        $d['municipio_residencia'] = null;
+        $d['zona_residencia'] = null;
+    }
+    return [$d, null];
+}
+
+/**
  * Busca un paciente por documento: devuelve usuario_id, nombre y clinica_id, o null.
  */
 function buscarPacientePorDocumento($pdo, $documento) {
@@ -101,6 +140,12 @@ switch ($action) {
                     echo json_encode(['status' => 'warning', 'message' => 'Todos los campos con (*) son obligatorios.']);
                     exit();
                 }
+                [$rips, $errorRips] = datosRipsPacientePost($pdo);
+                if ($errorRips) {
+                    $pdo->rollBack();
+                    echo json_encode(['status' => 'warning', 'message' => $errorRips]);
+                    exit();
+                }
 
                 // Validar si el documento de identidad ya existe (antes que usuario/correo,
                 // para poder ofrecer la vinculación a esta sede de un paciente de otra sede)
@@ -144,10 +189,11 @@ switch ($action) {
 
                 // 2. Insertar en pacientes_datos
                 $sqlPac = "INSERT INTO pacientes_datos 
-                           (usuario_id, fecha_nacimiento, genero, tipo_sangre, documento_identidad, telefono_contacto, direccion, eps_id, contacto_emergencia_nombre, contacto_emergencia_telefono) 
-                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                           (usuario_id, fecha_nacimiento, genero, tipo_sangre, documento_identidad, telefono_contacto, direccion, eps_id, contacto_emergencia_nombre, contacto_emergencia_telefono,
+                            tipo_documento, tipo_usuario, pais_residencia, municipio_residencia, zona_residencia, pais_origen)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
                 $stmtPac = $pdo->prepare($sqlPac);
-                $stmtPac->execute([
+                $stmtPac->execute(array_merge([
                     $idUsuarioCreado,
                     $fecha_nacimiento,
                     $genero,
@@ -158,10 +204,10 @@ switch ($action) {
                     $eps_id,
                     $contacto_emergencia_nombre,
                     $contacto_emergencia_telefono
-                ]);
+                ], array_values($rips)));
 
                 $pdo->commit();
-                auditar($pdo, 'paciente', 'crear', $idUsuarioCreado, "Registró al paciente $nombre (documento $documento)", null, filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, p.documento_identidad, p.fecha_nacimiento, p.genero, p.tipo_sangre, p.telefono_contacto, p.direccion, p.eps_id, p.contacto_emergencia_nombre, p.contacto_emergencia_telefono FROM usuarios_clinicas u LEFT JOIN pacientes_datos p ON p.usuario_id = u.id WHERE u.id = ?', [$idUsuarioCreado]));
+                auditar($pdo, 'paciente', 'crear', $idUsuarioCreado, "Registró al paciente $nombre (documento $documento)", null, filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, p.tipo_documento, p.documento_identidad, p.tipo_usuario, p.fecha_nacimiento, p.genero, p.tipo_sangre, p.telefono_contacto, p.direccion, p.pais_residencia, p.municipio_residencia, p.zona_residencia, p.pais_origen, p.eps_id, p.contacto_emergencia_nombre, p.contacto_emergencia_telefono FROM usuarios_clinicas u LEFT JOIN pacientes_datos p ON p.usuario_id = u.id WHERE u.id = ?', [$idUsuarioCreado]));
                 echo json_encode(['status' => 'success', 'message' => 'Paciente registrado exitosamente.']);
 
             } catch (Exception $e) {
@@ -188,7 +234,7 @@ switch ($action) {
                 if (validarPacienteDatosAJAX($pdo, $idPaciente, $clinica_id) !== $idUsuario) {
                     throw new Exception("Los datos del paciente no coinciden.");
                 }
-                $antesAud = filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, p.documento_identidad, p.fecha_nacimiento, p.genero, p.tipo_sangre, p.telefono_contacto, p.direccion, p.eps_id, p.contacto_emergencia_nombre, p.contacto_emergencia_telefono FROM usuarios_clinicas u LEFT JOIN pacientes_datos p ON p.usuario_id = u.id WHERE u.id = ?', [$idUsuario]);
+                $antesAud = filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, p.tipo_documento, p.documento_identidad, p.tipo_usuario, p.fecha_nacimiento, p.genero, p.tipo_sangre, p.telefono_contacto, p.direccion, p.pais_residencia, p.municipio_residencia, p.zona_residencia, p.pais_origen, p.eps_id, p.contacto_emergencia_nombre, p.contacto_emergencia_telefono FROM usuarios_clinicas u LEFT JOIN pacientes_datos p ON p.usuario_id = u.id WHERE u.id = ?', [$idUsuario]);
 
                 $nombre = trim($_POST['nombre'] ?? '');
                 $email = trim($_POST['email'] ?? '');
@@ -210,6 +256,13 @@ switch ($action) {
                 $direccion = trim($_POST['direccion'] ?? '');
                 $contacto_emergencia_nombre = !empty($_POST['contacto_emergencia_nombre']) ? trim($_POST['contacto_emergencia_nombre']) : null;
                 $contacto_emergencia_telefono = !empty($_POST['contacto_emergencia_telefono']) ? trim($_POST['contacto_emergencia_telefono']) : null;
+
+                [$rips, $errorRips] = datosRipsPacientePost($pdo);
+                if ($errorRips) {
+                    $pdo->rollBack();
+                    echo json_encode(['status' => 'warning', 'message' => $errorRips]);
+                    exit();
+                }
 
                 // Validar credenciales duplicadas excluyendo el usuario actual
                 $stmtCheck = $pdo->prepare("SELECT id FROM usuarios_clinicas WHERE (usuario = ? OR email = ?) AND id != ? LIMIT 1");
@@ -243,10 +296,11 @@ switch ($action) {
                 $sqlPac = "UPDATE pacientes_datos SET 
                                 fecha_nacimiento = ?, genero = ?, tipo_sangre = ?, 
                                 documento_identidad = ?, telefono_contacto = ?, direccion = ?, 
-                                eps_id = ?, contacto_emergencia_nombre = ?, contacto_emergencia_telefono = ? 
+                                eps_id = ?, contacto_emergencia_nombre = ?, contacto_emergencia_telefono = ?,
+                                tipo_documento = ?, tipo_usuario = ?, pais_residencia = ?, municipio_residencia = ?, zona_residencia = ?, pais_origen = ?
                            WHERE id = ?";
                 $stmtPac = $pdo->prepare($sqlPac);
-                $stmtPac->execute([
+                $stmtPac->execute(array_merge([
                     $fecha_nacimiento,
                     $genero,
                     $tipo_sangre,
@@ -255,12 +309,11 @@ switch ($action) {
                     $direccion,
                     $eps_id,
                     $contacto_emergencia_nombre,
-                    $contacto_emergencia_telefono,
-                    $idPaciente
-                ]);
+                    $contacto_emergencia_telefono
+                ], array_values($rips), [$idPaciente]));
 
                 $pdo->commit();
-                auditar($pdo, 'paciente', 'editar', $idUsuario, "Editó al paciente $nombre", $antesAud, filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, p.documento_identidad, p.fecha_nacimiento, p.genero, p.tipo_sangre, p.telefono_contacto, p.direccion, p.eps_id, p.contacto_emergencia_nombre, p.contacto_emergencia_telefono FROM usuarios_clinicas u LEFT JOIN pacientes_datos p ON p.usuario_id = u.id WHERE u.id = ?', [$idUsuario]));
+                auditar($pdo, 'paciente', 'editar', $idUsuario, "Editó al paciente $nombre", $antesAud, filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, p.tipo_documento, p.documento_identidad, p.tipo_usuario, p.fecha_nacimiento, p.genero, p.tipo_sangre, p.telefono_contacto, p.direccion, p.pais_residencia, p.municipio_residencia, p.zona_residencia, p.pais_origen, p.eps_id, p.contacto_emergencia_nombre, p.contacto_emergencia_telefono FROM usuarios_clinicas u LEFT JOIN pacientes_datos p ON p.usuario_id = u.id WHERE u.id = ?', [$idUsuario]));
                 echo json_encode(['status' => 'success', 'message' => 'Información del paciente actualizada con éxito.']);
 
             } catch (Exception $e) {
@@ -289,7 +342,7 @@ switch ($action) {
                     $stmtUser->execute([$idUsuario, $clinica_id]);
 
                     $pdo->commit();
-                    $pAud = filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, p.documento_identidad, p.fecha_nacimiento, p.genero, p.tipo_sangre, p.telefono_contacto, p.direccion, p.eps_id, p.contacto_emergencia_nombre, p.contacto_emergencia_telefono FROM usuarios_clinicas u LEFT JOIN pacientes_datos p ON p.usuario_id = u.id WHERE u.id = ?', [$idUsuario]);
+                    $pAud = filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, p.tipo_documento, p.documento_identidad, p.tipo_usuario, p.fecha_nacimiento, p.genero, p.tipo_sangre, p.telefono_contacto, p.direccion, p.pais_residencia, p.municipio_residencia, p.zona_residencia, p.pais_origen, p.eps_id, p.contacto_emergencia_nombre, p.contacto_emergencia_telefono FROM usuarios_clinicas u LEFT JOIN pacientes_datos p ON p.usuario_id = u.id WHERE u.id = ?', [$idUsuario]);
                     auditar($pdo, 'paciente', 'desactivar', $idUsuario, "Desactivó al paciente {$pAud['nombre']}", ['estado' => 1], ['estado' => 0]);
                     echo json_encode(['status' => 'success', 'message' => 'Paciente desactivado correctamente.']);
                 } catch (Exception $e) {

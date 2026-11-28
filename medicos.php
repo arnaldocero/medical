@@ -16,6 +16,7 @@ try {
     
     // Roles médicos disponibles (clasificación central en config/roles.php)
     require_once 'config/roles.php';
+    require_once 'config/rips.php';
     $rolesMedicos = obtenerRolesMedicos($pdo);
 } catch (Exception $e) {
     $especialidades = [];
@@ -114,6 +115,17 @@ try {
                     </div>
                     
                     <div class="row">
+                        <div class="col-md-4 mb-2">
+                            <label>Tipo de Documento *</label>
+                            <select name="tipo_documento" id="tipo_documento_medico" class="form-control" required>
+                                <?= opcionesCatalogoRips($pdo, 'TipoIdPISIS', 'CC') ?>
+                            </select>
+                        </div>
+                        <div class="col-md-4 mb-2">
+                            <label>N° Documento de Identidad *</label>
+                            <input type="text" name="numero_documento" id="numero_documento_medico" class="form-control" required minlength="4" maxlength="20">
+                            <small class="text-muted">El RIPS identifica al profesional por su documento.</small>
+                        </div>
                         <div class="col-md-4 mb-2">
                             <label>N° Licencia Médica / Registro *</label>
                             <input type="text" name="licencia_medica" id="licencia_medica" class="form-control" required>

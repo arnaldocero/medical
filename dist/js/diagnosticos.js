@@ -31,11 +31,11 @@ $(document).ready(function () {
                 "render": function (data, type, row) {
                     const esActivo = parseInt(row.estado) === 1;
                     const btnEstado = esActivo
-                        ? `<button class="btn btn-secondary btn-sm btnStatus" data-id="${row.id}" data-estado="0" title="Desactivar"><i class="fas fa-toggle-on"></i></button>`
-                        : `<button class="btn btn-success btn-sm btnStatus" data-id="${row.id}" data-estado="1" title="Activar"><i class="fas fa-toggle-off"></i></button>`;
+                        ? `<button class="btn btn-secondary btn-sm btnStatusDiagnostico" data-id="${row.id}" data-estado="0" title="Desactivar"><i class="fas fa-toggle-on"></i></button>`
+                        : `<button class="btn btn-success btn-sm btnStatusDiagnostico" data-id="${row.id}" data-estado="1" title="Activar"><i class="fas fa-toggle-off"></i></button>`;
 
                     return `
-                        <button class="btn btn-warning btn-sm btnEditar" data-id="${row.id}" data-cie="${row.codigo_cie}" data-desc="${row.descripcion}" data-version="${row.version}"><i class="fas fa-edit"></i></button>
+                        <button class="btn btn-warning btn-sm btnEditarDiagnostico" data-id="${row.id}" data-cie="${row.codigo_cie}" data-desc="${row.descripcion}" data-version="${row.version}"><i class="fas fa-edit"></i></button>
                         ${btnEstado}
                     `;
                 }
@@ -64,7 +64,7 @@ $(document).ready(function () {
     });
 
     // Control de modales - Edición
-    $(document).on('click', '.btnEditar', function () {
+    $(document).on('click', '.btnEditarDiagnostico', function () {
         $('#action').val('editar');
         $('#diagnostico_id').val($(this).data('id'));
         $('#codigo_cie').val($(this).data('cie'));
@@ -95,7 +95,7 @@ $(document).ready(function () {
     });
 
     // Activación / Inactivación
-    $(document).on('click', '.btnStatus', function () {
+    $(document).on('click', '.btnStatusDiagnostico', function () {
         const id = $(this).data('id');
         const nuevo = $(this).data('estado');
 

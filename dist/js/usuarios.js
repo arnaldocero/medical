@@ -66,7 +66,7 @@ $(document).ready(function() {
     });
 
     // --- 2. FUNCIÓN PARA ELIMINAR (DESACTIVAR) ---
-    $(document).on('click', '.btnEliminar', function() {
+    $(document).on('click', '.btnEliminarUsuario', function() {
         const id = $(this).data('id');
         const nombre = $(this).data('nombre');
 

@@ -17,13 +17,16 @@ try {
     // (clasificación central en config/roles.php)
     require_once 'config/roles.php';
     require_once 'config/login_seguridad.php';
+    require_once 'config/rips.php';
     $rolesPacientes = obtenerRolesPacientes($pdo);
+    $opcionesMunicipios = opcionesMunicipiosRips($pdo);
 
     // 2. CONSULTA DE PACIENTES CON ROL Y EPS ASOCIADA
     $stmt = $pdo->prepare("
         SELECT 
-            p.id, p.usuario_id, p.fecha_nacimiento, p.genero, p.tipo_sangre, 
-            p.documento_identidad, p.telefono_contacto, p.direccion, p.eps_id, 
+            p.id, p.usuario_id, p.fecha_nacimiento, p.genero, p.tipo_sangre,
+            p.documento_identidad, p.telefono_contacto, p.direccion, p.eps_id,
+            p.tipo_documento, p.tipo_usuario, p.pais_residencia, p.municipio_residencia, p.zona_residencia, p.pais_origen,
             p.contacto_emergencia_nombre, p.contacto_emergencia_telefono,
             u.nombre, u.email, u.estado, u.usuario, u.rol_id,
             " . sqlEstadoBloqueo('u') . ",
@@ -51,8 +54,10 @@ try {
 
 } catch (PDOException $e) {
     die(mensajeErrorInterno($e));
-} 
+}
 ?>
+<link rel="stylesheet" href="plugins/select2/css/select2.min.css">
+<link rel="stylesheet" href="plugins/select2-bootstrap4-theme/select2-bootstrap4.min.css">
 
 <div class="content-wrapper">
     <section class="content-header">
@@ -128,6 +133,12 @@ try {
                                         data-rol="<?= $p['rol_id'] ?>"
                                         data-estado="<?= $p['estado'] ?>"
                                         data-doc="<?= htmlspecialchars($p['documento_identidad']) ?>"
+                                        data-tipodoc="<?= htmlspecialchars($p['tipo_documento'] ?? 'CC') ?>"
+                                        data-tipousuario="<?= htmlspecialchars($p['tipo_usuario'] ?? '') ?>"
+                                        data-paisres="<?= htmlspecialchars($p['pais_residencia'] ?? '170') ?>"
+                                        data-municipio="<?= htmlspecialchars($p['municipio_residencia'] ?? '') ?>"
+                                        data-zona="<?= htmlspecialchars($p['zona_residencia'] ?? '') ?>"
+                                        data-paisorigen="<?= htmlspecialchars($p['pais_origen'] ?? '170') ?>"
                                         data-fnac="<?= htmlspecialchars($p['fecha_nacimiento']) ?>"
                                         data-genero="<?= htmlspecialchars($p['genero']) ?>"
                                         data-sangre="<?= htmlspecialchars($p['tipo_sangre']) ?>"
@@ -210,8 +221,20 @@ try {
 
                         <div class="col-12 mt-3"><h5>Ficha de Datos del Paciente</h5><hr></div>
                         <div class="col-md-4 mb-2">
+                            <label>Tipo de Documento *</label>
+                            <select name="tipo_documento" class="form-control" required>
+                                <?= opcionesCatalogoRips($pdo, 'TipoIdPISIS', 'CC') ?>
+                            </select>
+                        </div>
+                        <div class="col-md-4 mb-2">
                             <label>Documento de Identidad *</label>
                             <input type="text" name="documento_identidad" class="form-control" required>
+                        </div>
+                        <div class="col-md-4 mb-2">
+                            <label>Tipo de Usuario (régimen)</label>
+                            <select name="tipo_usuario" class="form-control">
+                                <?= opcionesCatalogoRips($pdo, 'RIPSTipoUsuarioVersion2', null, true, 'Seleccione... (obligatorio si se factura a EPS)') ?>
+                            </select>
                         </div>
                         <div class="col-md-4 mb-2">
                             <label>Fecha de Nacimiento *</label>
@@ -256,6 +279,30 @@ try {
                         <div class="col-md-12 mb-2">
                             <label>Dirección de Residencia *</label>
                             <input type="text" name="direccion" class="form-control" required>
+                        </div>
+                        <div class="col-md-3 mb-2">
+                            <label>País de Residencia *</label>
+                            <select name="pais_residencia" class="form-control select2-rips" style="width:100%;" required>
+                                <?= opcionesCatalogoRips($pdo, 'Pais', '170', false) ?>
+                            </select>
+                        </div>
+                        <div class="col-md-4 mb-2 grupoColombia">
+                            <label>Municipio de Residencia *</label>
+                            <select name="municipio_residencia" class="form-control select2-rips" style="width:100%;">
+                                <?= $opcionesMunicipios ?>
+                            </select>
+                        </div>
+                        <div class="col-md-2 mb-2 grupoColombia">
+                            <label>Zona *</label>
+                            <select name="zona_residencia" class="form-control">
+                                <?= opcionesCatalogoRips($pdo, 'ZonaVersion2', '02', false) ?>
+                            </select>
+                        </div>
+                        <div class="col-md-3 mb-2">
+                            <label>País de Origen (nacimiento) *</label>
+                            <select name="pais_origen" class="form-control select2-rips" style="width:100%;" required>
+                                <?= opcionesCatalogoRips($pdo, 'Pais', '170', false) ?>
+                            </select>
                         </div>
 
                         <div class="col-12 mt-3"><h5>Contacto de Emergencia</h5><hr></div>

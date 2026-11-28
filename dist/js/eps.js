@@ -31,14 +31,14 @@ $(document).ready(function () {
                         : `<button class="btn btn-success btn-sm btnToggleEstado" data-id="${row.id}" data-nuevo="1" title="Activar"><i class="fas fa-toggle-off"></i></button>`;
 
                     return `
-                        <button class="btn btn-warning btn-sm btnEditar" 
+                        <button class="btn btn-warning btn-sm btnEditarEps" 
                             data-id="${row.id}" 
                             data-nombre="${row.nombre}"
                             data-codigo="${row.codigo_minsalud}">
                             <i class="fas fa-edit"></i>
                         </button>
                         ${btnEstado}
-                        <button class="btn btn-danger btn-sm btnEliminar" data-id="${row.id}">
+                        <button class="btn btn-danger btn-sm btnEliminarEps" data-id="${row.id}">
                             <i class="fas fa-trash"></i>
                         </button>
                     `;
@@ -59,7 +59,7 @@ $(document).ready(function () {
     });
 
     // 3. Extracción de atributos para modo Edición
-    $(document).on('click', '.btnEditar', function () {
+    $(document).on('click', '.btnEditarEps', function () {
         $('#action').val('editar');
         $('#eps_id').val($(this).data('id'));
         $('#nombre').val($(this).data('nombre'));
@@ -114,7 +114,7 @@ $(document).ready(function () {
     });
 
     // 6. Baja Permanente de Registro
-    $(document).on('click', '.btnEliminar', function () {
+    $(document).on('click', '.btnEliminarEps', function () {
         const id = $(this).data('id');
 
         Swal.fire({

@@ -9,6 +9,18 @@ $(document).ready(function () {
         "scrollX": true     // Permite desplazamiento horizontal si hay demasiadas columnas
     });
 
+    // Ubicación (RIPS): país, municipio y zona con buscador; municipio y zona solo para residentes en Colombia
+    if ($.fn.select2) {
+        $('.select2-rips').select2({ theme: 'bootstrap4', width: '100%', dropdownParent: $('#modalPaciente') });
+    }
+    function refrescarUbicacion() {
+        const colombia = $('select[name="pais_residencia"]').val() === '170';
+        $('.grupoColombia').toggle(colombia);
+        $('select[name="municipio_residencia"], select[name="zona_residencia"]').prop('required', colombia);
+        $('.select2-rips').trigger('change.select2');
+    }
+    $(document).on('change', 'select[name="pais_residencia"]', refrescarUbicacion);
+
     // 2. Abrir Modal en Modo CREACIÓN
     // Usamos delegación de eventos en 'document' para asegurar que funcione incluso si el DOM cambia
     $(document).on('click', '#btnNuevoPaciente', function () {
@@ -21,6 +33,7 @@ $(document).ready(function () {
         $('#idPacienteEdit').val('');
         $('#idUsuarioEdit').val('');
 
+        refrescarUbicacion();
         $('#modalTitlePaciente').text('Registrar Nuevo Paciente');
         $('#modalPaciente .modal-header').removeClass('bg-warning').addClass('bg-primary');
         $('#btnGuardar').removeClass('btn-warning').addClass('btn-primary').text('Guardar Registro');
@@ -60,7 +73,15 @@ $(document).ready(function () {
         $('#rol_id_paciente').val($(this).data('rol'));
         $('#estado_paciente').val($(this).data('estado'));
 
-        $('input[name="documento_identidad"]').val($(this).data('doc'));
+        // attr (no .data()) para conservar ceros iniciales del documento
+        $('input[name="documento_identidad"]').val($(this).attr('data-doc'));
+        $('select[name="tipo_documento"]').val($(this).attr('data-tipodoc') || 'CC');
+        $('select[name="tipo_usuario"]').val($(this).attr('data-tipousuario') || '');
+        $('select[name="pais_residencia"]').val($(this).attr('data-paisres') || '170');
+        $('select[name="municipio_residencia"]').val($(this).attr('data-municipio') || '');
+        $('select[name="zona_residencia"]').val($(this).attr('data-zona') || '02');
+        $('select[name="pais_origen"]').val($(this).attr('data-paisorigen') || '170');
+        refrescarUbicacion();
         $('input[name="fecha_nacimiento"]').val($(this).data('fnac'));
         $('select[name="genero"]').val($(this).data('genero'));
         $('select[name="tipo_sangre"]').val($(this).data('sangre'));

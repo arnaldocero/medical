@@ -47,7 +47,13 @@ $centros = $stmt->fetchAll();
                         <?php foreach($centros as $c): ?>
                         <tr>
                             <td><?= htmlspecialchars($c['nombre_centro']) ?></td>
-                            <td><?= htmlspecialchars($c['nit']) ?></td>
+                            <td><?= htmlspecialchars($c['nit']) ?>
+                                <?php if (empty($c['codigo_habilitacion'])): ?>
+                                    <small class="d-block text-danger"><i class="fas fa-exclamation-circle"></i> Sin código REPS</small>
+                                <?php else: ?>
+                                    <small class="d-block text-muted">REPS <?= htmlspecialchars($c['codigo_habilitacion']) ?></small>
+                                <?php endif; ?>
+                            </td>
                             <td><?= htmlspecialchars($c['ciudad']) ?></td>
                             <td>
                                 <?= $c['estado'] == 1 
@@ -59,6 +65,7 @@ $centros = $stmt->fetchAll();
                                     data-id="<?= $c['id'] ?>" 
                                     data-nombre="<?= $c['nombre_centro'] ?>"
                                     data-nit="<?= $c['nit'] ?>"
+                                    data-reps="<?= htmlspecialchars($c['codigo_habilitacion'] ?? '') ?>"
                                     data-ciudad="<?= $c['ciudad'] ?>"
                                     data-direccion="<?= $c['direccion'] ?>"
                                     data-email="<?= $c['email'] ?>"
@@ -101,7 +108,17 @@ $centros = $stmt->fetchAll();
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label>NIT</label>
-                                <input type="text" name="nit" class="form-control" required>
+                                <input type="text" name="nit" class="form-control" required placeholder="Ej: 900123456-7">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Código de habilitación REPS</label>
+                                <input type="text" name="codigo_habilitacion" class="form-control" maxlength="12" pattern="\d{12}" inputmode="numeric" placeholder="12 dígitos">
+                                <small class="text-muted">Código del prestador en el REPS (10 dígitos + 2 de la sede). Lo exige el RIPS.</small>
                             </div>
                         </div>
                     </div>

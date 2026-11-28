@@ -210,9 +210,54 @@ $(document).ready(function() {
         $('#resultados_cie10').hide();    
     });
 
+    // Diagnósticos relacionados (RIPS): mismo buscador CIE-10, uno por campo
+    let timeoutCieRel = null;
+    $(document).on('keyup', '.buscar-cie-rel', function () {
+        const input = $(this);
+        const destino = $(input.data('destino'));
+        const lista = input.siblings('.resultados-cie-rel');
+        const query = input.val().trim();
+        clearTimeout(timeoutCieRel);
+        destino.val('');
+        if (query.length < 2) {
+            lista.hide().empty();
+            return;
+        }
+        timeoutCieRel = setTimeout(function () {
+            $.getJSON('ajax/buscar_diagnostico.php', { q: query }, function (data) {
+                lista.empty();
+                if (!data.length) {
+                    lista.append('<div class="list-group-item text-muted">No se encontraron diagnósticos.</div>');
+                }
+                data.forEach(function (item) {
+                    lista.append($('<button type="button" class="list-group-item list-group-item-action item-cie-rel"></button>')
+                        .text(item.text).attr('data-id', item.id));
+                });
+                lista.show();
+            });
+        }, 300);
+    });
+    $(document).on('click', '.item-cie-rel', function () {
+        const grupo = $(this).closest('.form-group');
+        const input = grupo.find('.buscar-cie-rel');
+        $(input.data('destino')).val($(this).attr('data-id'));
+        input.val($(this).text());
+        grupo.find('.resultados-cie-rel').hide();
+    });
+    // Si el texto queda incompleto (no se eligió de la lista), se descarta al salir del campo
+    $(document).on('blur', '.buscar-cie-rel', function () {
+        const input = $(this);
+        setTimeout(function () {
+            if (!$(input.data('destino')).val()) {
+                input.val('');
+            }
+        }, 250);
+    });
+
     $(document).click(function(e) {
         if (!$(e.target).closest('.form-group').length) {
             $('#resultados_cie10').hide();
+            $('.resultados-cie-rel').hide();
         }
     });
 

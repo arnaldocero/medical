@@ -10,6 +10,7 @@ session_start();
 require_once __DIR__ . '/../config/security.php';
 require_once __DIR__ . '/../config/roles.php';
 require_once __DIR__ . '/../config/login_seguridad.php';
+require_once __DIR__ . '/../config/rips.php';
 requerirPermisoAJAX('medicos.administrar');
 
 // 2. Control de sesión y clínica asignada
@@ -42,6 +43,7 @@ try {
                     " . sqlEstadoBloqueo('u') . ",
                     m.id AS medico_id,
                     m.licencia_medica, 
+                    m.tipo_documento, m.numero_documento,
                     m.especialidad AS especialidad_id,
                     m.universidad_egreso,
                     m.anos_experiencia,
@@ -78,6 +80,13 @@ try {
         $especialidad_id = intval($_POST['especialidad_id'] ?? 0);
         $universidad_egreso = trim($_POST['universidad_egreso'] ?? '');
         $anos_experiencia = intval($_POST['anos_experiencia'] ?? 0);
+        // Documento del profesional (lo exige el RIPS)
+        $tipo_documento = strtoupper(trim($_POST['tipo_documento'] ?? 'CC'));
+        $numero_documento = trim($_POST['numero_documento'] ?? '');
+        if (!codigoEnCatalogo($pdo, 'TipoIdPISIS', $tipo_documento) || strlen($numero_documento) < 4 || strlen($numero_documento) > 20) {
+            echo json_encode(["status" => "warning", "message" => "Indique el tipo y número de documento del médico (de 4 a 20 caracteres)."]);
+            exit();
+        }
 
         if (empty($nombre) || empty($email) || empty($usuario) || empty($password) || empty($licencia_medica) || empty($especialidad_id) || empty($rol_id)) {
             echo json_encode(["status" => "warning", "message" => "Todos los campos con (*) y el rol son obligatorios."]);
@@ -119,13 +128,13 @@ try {
 
         // 2. Insertar ficha técnica médica
         $stmtMedico = $pdo->prepare("
-            INSERT INTO datos_medicos (usuario_id, licencia_medica, especialidad, universidad_egreso, anos_experiencia, estado_medico, creado_en) 
-            VALUES (?, ?, ?, ?, ?, 1, NOW())
+            INSERT INTO datos_medicos (usuario_id, tipo_documento, numero_documento, licencia_medica, especialidad, universidad_egreso, anos_experiencia, estado_medico, creado_en) 
+            VALUES (?, ?, ?, ?, ?, ?, ?, 1, NOW())
         ");
-        $stmtMedico->execute([$usuario_id, $licencia_medica, $especialidad_id, $universidad_egreso, $anos_experiencia]);
+        $stmtMedico->execute([$usuario_id, $tipo_documento, $numero_documento, $licencia_medica, $especialidad_id, $universidad_egreso, $anos_experiencia]);
 
         $pdo->commit();
-        auditar($pdo, 'medico', 'crear', $usuario_id, "Registró al médico $nombre (licencia $licencia_medica)", null, filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, d.licencia_medica, d.especialidad, d.universidad_egreso, d.anos_experiencia, d.estado_medico FROM usuarios_clinicas u LEFT JOIN datos_medicos d ON d.usuario_id = u.id WHERE u.id = ?', [$usuario_id]));
+        auditar($pdo, 'medico', 'crear', $usuario_id, "Registró al médico $nombre (licencia $licencia_medica)", null, filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, d.tipo_documento, d.numero_documento, d.licencia_medica, d.especialidad, d.universidad_egreso, d.anos_experiencia, d.estado_medico FROM usuarios_clinicas u LEFT JOIN datos_medicos d ON d.usuario_id = u.id WHERE u.id = ?', [$usuario_id]));
         echo json_encode(["status" => "success", "message" => "Médico registrado correctamente en el sistema."]);
         exit();
     }
@@ -146,6 +155,13 @@ try {
         $especialidad_id = intval($_POST['especialidad_id'] ?? 0);
         $universidad_egreso = trim($_POST['universidad_egreso'] ?? '');
         $anos_experiencia = intval($_POST['anos_experiencia'] ?? 0);
+        // Documento del profesional (lo exige el RIPS)
+        $tipo_documento = strtoupper(trim($_POST['tipo_documento'] ?? 'CC'));
+        $numero_documento = trim($_POST['numero_documento'] ?? '');
+        if (!codigoEnCatalogo($pdo, 'TipoIdPISIS', $tipo_documento) || strlen($numero_documento) < 4 || strlen($numero_documento) > 20) {
+            echo json_encode(["status" => "warning", "message" => "Indique el tipo y número de documento del médico (de 4 a 20 caracteres)."]);
+            exit();
+        }
 
         if ($usuario_id === 0 || empty($nombre) || empty($email) || empty($usuario) || empty($licencia_medica) || empty($especialidad_id) || empty($rol_id)) {
             echo json_encode(["status" => "warning", "message" => "Faltan parámetros obligatorios para procesar la edición."]);
@@ -154,7 +170,7 @@ try {
 
         // Solo médicos de la sede de trabajo
         validarUsuarioEnSedeAJAX($pdo, $usuario_id, 'El médico no pertenece a su sede de trabajo.');
-        $antesAud = filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, d.licencia_medica, d.especialidad, d.universidad_egreso, d.anos_experiencia, d.estado_medico FROM usuarios_clinicas u LEFT JOIN datos_medicos d ON d.usuario_id = u.id WHERE u.id = ?', [$usuario_id]);
+        $antesAud = filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, d.tipo_documento, d.numero_documento, d.licencia_medica, d.especialidad, d.universidad_egreso, d.anos_experiencia, d.estado_medico FROM usuarios_clinicas u LEFT JOIN datos_medicos d ON d.usuario_id = u.id WHERE u.id = ?', [$usuario_id]);
 
         $pdo->beginTransaction();
 
@@ -197,13 +213,13 @@ try {
         // 2. Actualizar tabla datos_medicos
         $stmtUpdateMedico = $pdo->prepare("
             UPDATE datos_medicos 
-            SET licencia_medica = ?, especialidad = ?, universidad_egreso = ?, anos_experiencia = ? 
+            SET tipo_documento = ?, numero_documento = ?, licencia_medica = ?, especialidad = ?, universidad_egreso = ?, anos_experiencia = ? 
             WHERE usuario_id = ?
         ");
-        $stmtUpdateMedico->execute([$licencia_medica, $especialidad_id, $universidad_egreso, $anos_experiencia, $usuario_id]);
+        $stmtUpdateMedico->execute([$tipo_documento, $numero_documento, $licencia_medica, $especialidad_id, $universidad_egreso, $anos_experiencia, $usuario_id]);
 
         $pdo->commit();
-        auditar($pdo, 'medico', 'editar', $usuario_id, "Editó al médico $nombre", $antesAud, filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, d.licencia_medica, d.especialidad, d.universidad_egreso, d.anos_experiencia, d.estado_medico FROM usuarios_clinicas u LEFT JOIN datos_medicos d ON d.usuario_id = u.id WHERE u.id = ?', [$usuario_id]));
+        auditar($pdo, 'medico', 'editar', $usuario_id, "Editó al médico $nombre", $antesAud, filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, d.tipo_documento, d.numero_documento, d.licencia_medica, d.especialidad, d.universidad_egreso, d.anos_experiencia, d.estado_medico FROM usuarios_clinicas u LEFT JOIN datos_medicos d ON d.usuario_id = u.id WHERE u.id = ?', [$usuario_id]));
         echo json_encode(["status" => "success", "message" => "Información del médico actualizada exitosamente."]);
         exit();
     }
@@ -219,7 +235,7 @@ try {
 
         // Solo médicos de la sede de trabajo
         validarUsuarioEnSedeAJAX($pdo, $usuario_id, 'El médico no pertenece a su sede de trabajo.');
-        $antesAud = filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, d.licencia_medica, d.especialidad, d.universidad_egreso, d.anos_experiencia, d.estado_medico FROM usuarios_clinicas u LEFT JOIN datos_medicos d ON d.usuario_id = u.id WHERE u.id = ?', [$usuario_id]);
+        $antesAud = filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, d.tipo_documento, d.numero_documento, d.licencia_medica, d.especialidad, d.universidad_egreso, d.anos_experiencia, d.estado_medico FROM usuarios_clinicas u LEFT JOIN datos_medicos d ON d.usuario_id = u.id WHERE u.id = ?', [$usuario_id]);
 
         $pdo->beginTransaction();
 
@@ -231,7 +247,7 @@ try {
         $stmtDelMed->execute([$usuario_id]);
 
         $pdo->commit();
-        auditar($pdo, 'medico', 'desactivar', $usuario_id, "Desactivó al médico {$antesAud['nombre']}", $antesAud, filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, d.licencia_medica, d.especialidad, d.universidad_egreso, d.anos_experiencia, d.estado_medico FROM usuarios_clinicas u LEFT JOIN datos_medicos d ON d.usuario_id = u.id WHERE u.id = ?', [$usuario_id]));
+        auditar($pdo, 'medico', 'desactivar', $usuario_id, "Desactivó al médico {$antesAud['nombre']}", $antesAud, filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, d.tipo_documento, d.numero_documento, d.licencia_medica, d.especialidad, d.universidad_egreso, d.anos_experiencia, d.estado_medico FROM usuarios_clinicas u LEFT JOIN datos_medicos d ON d.usuario_id = u.id WHERE u.id = ?', [$usuario_id]));
         echo json_encode(["status" => "success", "message" => "El profesional médico ha sido desactivado del sistema correctamente."]);
         exit();
     }

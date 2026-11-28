@@ -15,7 +15,7 @@ $stmtPacientes->execute([$clinica_id]);
 $pacientes = $stmtPacientes->fetchAll(PDO::FETCH_ASSOC);
 
 // Precarga de Servicios / CUPS disponibles
-$stmtServicios = $pdo->prepare("SELECT id, codigo_cups, nombre_servicio FROM servicios WHERE clinica_id = ? AND estado = 1 ORDER BY codigo_cups ASC");
+$stmtServicios = $pdo->prepare("SELECT id, codigo_cups, nombre_servicio, tipo_rips FROM servicios WHERE clinica_id = ? AND estado = 1 ORDER BY codigo_cups ASC");
 $stmtServicios->execute([$clinica_id]);
 $servicios = $stmtServicios->fetchAll(PDO::FETCH_ASSOC);
 
@@ -102,6 +102,28 @@ include 'layout/sidebar.php';
                                 <option value="CREDITO_EPS">Garantía / Crédito EPS</option>
                             </select>
                         </div>
+                        <!-- Pago moderador: solo aplica cuando la factura es a una EPS -->
+                        <div id="bloqueRecaudo" style="display:none;">
+                            <div class="form-group">
+                                <label>Pago moderador cobrado al paciente</label>
+                                <select id="concepto_recaudo" class="form-control">
+                                    <option value="05">No aplica</option>
+                                    <option value="01">Copago</option>
+                                    <option value="02">Cuota moderadora</option>
+                                    <option value="03">Pagos compartidos en planes voluntarios</option>
+                                </select>
+                            </div>
+                            <div class="form-row" id="bloqueRecaudoValor" style="display:none;">
+                                <div class="form-group col-6">
+                                    <label>Valor</label>
+                                    <input type="number" id="valor_recaudo" class="form-control" min="0" step="1" value="0">
+                                </div>
+                                <div class="form-group col-6">
+                                    <label>Nº recibo / factura</label>
+                                    <input type="text" id="num_doc_recaudo" class="form-control" maxlength="30">
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -112,12 +134,18 @@ include 'layout/sidebar.php';
                     <div class="card-header"><h3 class="card-title">2. Agregar Procedimientos (CUPS)</h3></div>
                     <div class="card-body">
                         <div class="row">
+                            <div class="col-md-12 form-group">
+                                <label>Cita que se factura <small class="text-muted">(obligatoria para consultas y procedimientos: el RIPS toma de ella la atención)</small></label>
+                                <select id="cita_id" class="form-control">
+                                    <option value="">-- Seleccione primero el paciente --</option>
+                                </select>
+                            </div>
                             <div class="col-md-7 form-group">
                                 <label>Servicio / CUPS</label>
                                 <select id="servicio_id" class="form-control select2" style="width:100%;">
                                     <option value="">-- Busque el código o nombre del procedimiento --</option>
                                     <?php foreach($servicios as $s): ?>
-                                        <option value="<?= $s['id'] ?>"><?= $s['codigo_cups'] ?> - <?= htmlspecialchars($s['nombre_servicio']) ?></option>
+                                        <option value="<?= $s['id'] ?>" data-tipo="<?= htmlspecialchars($s['tipo_rips']) ?>"><?= $s['codigo_cups'] ?> - <?= htmlspecialchars($s['nombre_servicio']) ?></option>
                                     <?php endforeach; ?>
                                 </select>
                             </div>
@@ -135,7 +163,8 @@ include 'layout/sidebar.php';
                             <thead class="bg-light">
                                 <tr>
                                     <th>Concepto</th>
-                                    <th style="width:15%;" class="text-center">Cantidad</th>
+                                    <th class="colAutorizacion" style="width:16%; display:none;">Nº autorización EPS</th>
+                                    <th style="width:12%;" class="text-center">Cantidad</th>
                                     <th style="width:20%;">V. Unitario</th>
                                     <th style="width:20%;">V. Total</th>
                                     <th style="width:10%;" class="text-center">Quitar</th>
