@@ -134,6 +134,15 @@ if ($nombreUsuario === '') {
               </a>
             </li>
             <?php endif; ?>
+
+            <?php if (isset($_SESSION['rol']) && intval($_SESSION['rol']) === 1): ?>
+            <li class="nav-item">
+              <a href="copias_seguridad.php" class="nav-link">
+                <i class="fas fa-database nav-icon text-success"></i>
+                <p>Copias de Seguridad</p>
+              </a>
+            </li>
+            <?php endif; ?>
           </ul>
         </li>
         <?php endif; ?>

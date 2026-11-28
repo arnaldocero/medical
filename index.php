@@ -47,6 +47,19 @@ if (tienePermiso('usuarios.administrar')) {
         <?php unset($_SESSION['security_error']); ?>
       <?php endif; ?>
 
+      <?php
+      // Aviso al Administrador si las copias de seguridad automáticas están atrasadas
+      if (esAdmin()):
+          require_once 'config/backup.php';
+          $horasBackup = horasDesdeUltimoBackup();
+          if ($horasBackup === null || $horasBackup > BACKUP_HORAS_ALERTA): ?>
+        <div class="alert alert-warning">
+          <i class="fas fa-database"></i>
+          <?= $horasBackup === null ? 'Todavía no hay copias de seguridad de la base de datos.' : 'La última copia de seguridad es de hace ' . round($horasBackup) . ' horas.' ?>
+          <a href="copias_seguridad.php" class="alert-link">Revisar copias de seguridad</a>
+        </div>
+      <?php endif; endif; ?>
+
       <p class="mb-4">Bienvenido al sistema de gestión de la clínica. Seleccione una opción rápida para comenzar:</p>
       
       <div class="row">
