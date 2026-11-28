@@ -10,6 +10,7 @@ $clinica_id = intval($_SESSION['clinica']);
 
 // Consulta avanzada para listar cabeceras de facturas con nombres de pacientes y EPS
 $query = "SELECT f.id, f.numero_factura, f.subtotal, f.total, f.metodo_pago, f.estado, f.fecha_emision,
+                 (SELECT COALESCE(SUM(n.total), 0) FROM notas_credito n WHERE n.factura_id = f.id) AS total_notas,
                  u.nombre AS nombre_paciente,
                  e.nombre AS nombre_eps
           FROM facturas f
@@ -50,13 +51,14 @@ include 'layout/sidebar.php';
                             <th>Cobertura</th>
                             <th>Método Pago</th>
                             <th>Total</th>
+                            <th>Estado</th>
                             <th class="text-center">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php if (empty($facturas)): ?>
                             <tr>
-                                <td colspan="7" class="text-center text-muted">No se han registrado facturas en esta clínica.</td>
+                                <td colspan="8" class="text-center text-muted">No se han registrado facturas en esta clínica.</td>
                             </tr>
                         <?php else: ?>
                             <?php foreach ($facturas as $f): ?>
@@ -67,7 +69,18 @@ include 'layout/sidebar.php';
                                     <td><?= $f['nombre_eps'] ? htmlspecialchars($f['nombre_eps']) : '<span class="badge badge-secondary">Particular</span>' ?></td>
                                     <td><span class="badge badge-light"><?= $f['metodo_pago'] ?></span></td>
                                     <td class="text-bold text-success">$ <?= number_format($f['total'], 2, ',', '.') ?></td>
-                                    <td class="text-center">
+                                    <td>
+                                        <?php $saldo = (float) $f['total'] - (float) $f['total_notas']; ?>
+                                        <?php if ($f['estado'] === 'ANULADA'): ?>
+                                            <span class="badge badge-danger">ANULADA</span>
+                                        <?php elseif ($f['estado'] === 'NOTA PARCIAL'): ?>
+                                            <span class="badge badge-warning">NOTA CRÉDITO PARCIAL</span>
+                                            <small class="d-block text-muted">Saldo $ <?= number_format($saldo, 0, ',', '.') ?></small>
+                                        <?php else: ?>
+                                            <span class="badge badge-success">EMITIDA</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="text-center text-nowrap">
                                         <!-- Botón Ver en Línea -->
                                         <button type="button" class="btn btn-info btn-sm btnVerDetalles" data-id="<?= $f['id'] ?>" title="Ver en línea">
                                             <i class="fas fa-eye"></i>
@@ -76,6 +89,12 @@ include 'layout/sidebar.php';
                                         <a href="generar_pdf.php?id=<?= $f['id'] ?>" target="_blank" class="btn btn-danger btn-sm" title="Generar PDF / Imprimir">
                                             <i class="fas fa-file-pdf"></i>
                                         </a>
+                                        <!-- Botón Nota Crédito (anulación total o parcial) -->
+                                        <?php if (tienePermiso('financiero.notas_credito') && $saldo > 0): ?>
+                                        <button type="button" class="btn btn-warning btn-sm btnNotaCredito" data-id="<?= $f['id'] ?>" data-numero="<?= htmlspecialchars($f['numero_factura']) ?>" title="Nota crédito / Anular">
+                                            <i class="fas fa-undo-alt"></i>
+                                        </button>
+                                        <?php endif; ?>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -107,6 +126,62 @@ include 'layout/sidebar.php';
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-dismiss="0" data-dismiss="modal">Cerrar</button>
             </div>
+        </div>
+    </div>
+</div>
+
+<!-- VENTANA MODAL: EMITIR NOTA CRÉDITO -->
+<div class="modal fade" id="modalNotaCredito" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <form id="formNotaCredito">
+                <div class="modal-header bg-warning">
+                    <h5 class="modal-title"><i class="fas fa-undo-alt"></i> Nota crédito · Factura <span id="ncNumeroFactura"></span></h5>
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="factura_id" id="ncFacturaId">
+                    <div class="alert alert-light border small mb-3">
+                        <i class="fas fa-info-circle text-info"></i>
+                        La factura no se borra: la nota crédito la referencia y descuenta su valor. Con <strong>anulación</strong> se acredita todo el saldo.
+                        Una nota emitida no se puede modificar.
+                    </div>
+                    <div class="row">
+                        <div class="col-md-5 form-group">
+                            <label>Concepto (DIAN) <span class="text-danger">*</span></label>
+                            <select name="concepto" id="ncConcepto" class="form-control" required></select>
+                        </div>
+                        <div class="col-md-3 form-group">
+                            <label>Tipo</label>
+                            <select name="tipo" id="ncTipo" class="form-control">
+                                <option value="total">Total (todo el saldo)</option>
+                                <option value="parcial">Parcial</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4 form-group">
+                            <label>Saldo disponible</label>
+                            <input type="text" id="ncSaldo" class="form-control font-weight-bold" readonly>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Motivo <span class="text-danger">*</span></label>
+                        <textarea name="motivo" class="form-control" rows="2" minlength="10" required placeholder="Ej: El paciente no asistió; se anula la factura emitida por error"></textarea>
+                    </div>
+                    <table class="table table-sm table-bordered">
+                        <thead class="thead-light">
+                            <tr><th>Servicio</th><th class="text-right">Facturado</th><th class="text-right">Ya acreditado</th><th class="text-right">Disponible</th>
+                                <th style="width: 110px;">Cantidad</th><th style="width: 160px;">Valor a acreditar</th></tr>
+                        </thead>
+                        <tbody id="ncLineas"></tbody>
+                        <tfoot><tr><th colspan="5" class="text-right">Total de la nota</th><th id="ncTotal" class="text-right">$ 0</th></tr></tfoot>
+                    </table>
+                    <div id="ncNotasPrevias"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-warning" id="btnEmitirNC"><i class="fas fa-check"></i> Emitir nota crédito</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>

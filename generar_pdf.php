@@ -43,6 +43,11 @@ $stmtD = $pdo->prepare("SELECT fd.*, s.codigo_cups, s.nombre_servicio
                         WHERE fd.factura_id = ?");
 $stmtD->execute([$factura_id]);
 $detalles = $stmtD->fetchAll(PDO::FETCH_ASSOC);
+
+// Notas crédito que afectan esta factura
+$stmtN = $pdo->prepare("SELECT numero_nota, total, fecha_emision FROM notas_credito WHERE factura_id = ? ORDER BY id");
+$stmtN->execute([$factura_id]);
+$notas = $stmtN->fetchAll(PDO::FETCH_ASSOC);
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -98,7 +103,7 @@ $detalles = $stmtD->fetchAll(PDO::FETCH_ASSOC);
                 <td>
                     <strong>Datos del Paciente:</strong><br>
                     Nombre: <?= htmlspecialchars($factura['paciente']) ?><br>
-                    Identificación: <?= htmlspecialchars($factura['cedula'] ?? 'No registrada') ?>
+                    Identificación: <?= htmlspecialchars($factura['documento_identidad'] ?: 'No registrada') ?>
                 </td>
                 <td>
                     <strong>Entidad Responsable:</strong><br>
@@ -136,6 +141,18 @@ $detalles = $stmtD->fetchAll(PDO::FETCH_ASSOC);
             </tbody>
         </table>
         
+        <?php if ($notas): ?>
+        <div style="border: 2px solid <?= $factura['estado'] === 'ANULADA' ? '#dc3545' : '#ffc107' ?>; padding: 10px; margin-top: 10px; font-size: 13px;">
+            <strong style="color: <?= $factura['estado'] === 'ANULADA' ? '#dc3545' : '#856404' ?>;">
+                <?= $factura['estado'] === 'ANULADA' ? 'FACTURA ANULADA MEDIANTE NOTA CRÉDITO' : 'FACTURA CON NOTA CRÉDITO PARCIAL' ?>
+            </strong><br>
+            <?php foreach ($notas as $n): ?>
+                Nota <?= htmlspecialchars($n['numero_nota']) ?> del <?= date('d/m/Y', strtotime($n['fecha_emision'])) ?>: $<?= number_format($n['total'], 2, ',', '.') ?><br>
+            <?php endforeach; ?>
+            Saldo: $<?= number_format(max(0, $factura['total'] - array_sum(array_column($notas, 'total'))), 2, ',', '.') ?>
+        </div>
+        <?php endif; ?>
+
         <div style="margin-top: 50px; font-size: 11px; text-align: center; color: #777;">
             Este documento es una representación impresa de los servicios liquidados en el sistema médico institucional.<br>
             Gracias por su confianza.
