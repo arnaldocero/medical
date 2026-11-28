@@ -96,9 +96,19 @@ try {
     }
 
     // ---------------------------------------------------------------- 3. Adjuntos
+    // Un fallo con los adjuntos NO invalida la copia de la base de datos: se registra y se avisa
     $archivoUploads = null;
     if ($modoArchivos === 'diario' || ($modoArchivos === 'semanal' && $semanal)) {
-        $archivoUploads = respaldarUploads($dir, $base);
+        try {
+            $archivoUploads = respaldarUploads($dir, $base);
+        } catch (Throwable $e) {
+            logBackup($dir, 'AVISO: no se pudo respaldar uploads/: ' . $e->getMessage());
+            if ($para = env('BACKUP_EMAIL_ALERTAS', '')) {
+                enviarCorreo($para, 'AVISO: copia de adjuntos incompleta',
+                    '<p>La copia de la base de datos se hizo bien, pero <strong>no se pudo respaldar la carpeta de adjuntos</strong> (uploads/).</p>'
+                    . '<p><strong>Detalle:</strong> ' . htmlspecialchars($e->getMessage()) . '</p>');
+            }
+        }
     }
 
     // ---------------------------------------------------------------- 4. Manifiesto y rotación
