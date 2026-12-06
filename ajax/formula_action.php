@@ -20,8 +20,10 @@ switch ($action) {
         $term = trim($_GET['q'] ?? '');
         try {
             $stmt = $pdo->prepare("
-                SELECT id, nombre_generico, nombre_comercial, presentacion, stock_actual 
-                FROM medicamentos 
+                SELECT m.id, m.nombre_generico, m.nombre_comercial, m.presentacion,
+                       (SELECT COALESCE(SUM(l.cantidad_disponible), 0) FROM medicamento_lotes l
+                         WHERE l.medicamento_id = m.id AND (l.fecha_vencimiento IS NULL OR l.fecha_vencimiento >= CURDATE())) AS stock_actual
+                FROM medicamentos m
                 WHERE clinica_id = ? AND estado = 'activo' AND " . sqlEnSedes('centro_id') . " 
                 AND (nombre_generico LIKE ? OR nombre_comercial LIKE ?) 
                 LIMIT 10

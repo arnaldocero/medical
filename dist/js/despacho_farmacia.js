@@ -24,22 +24,24 @@ $(document).ready(function() {
                     let htmlRows = '';
                     let stockInsuficiente = false;
 
+                    const esc = (t) => $('<div>').text(t == null ? '' : String(t)).html();
                     response.medicamentos.forEach(function(item) {
-                        // Validamos si hay stock suficiente en tiempo real
-                        let badgeStock = '';
-                        if (parseInt(item.stock_actual) >= parseInt(item.cantidad_solicitada)) {
-                            badgeStock = `<span class="badge badge-success">Disponible (${item.stock_actual} u.)</span>`;
-                        } else {
-                            badgeStock = `<span class="badge badge-danger">Insuficiente (${item.stock_actual} u.)</span>`;
+                        // Disponible = existencias sin vencer; se entrega primero el lote que vence antes (FEFO)
+                        let badgeStock = item.alcanza
+                            ? `<span class="badge badge-success">Disponible (${item.disponible} u. vigentes)</span>`
+                            : `<span class="badge badge-danger">Insuficiente (${item.disponible} u. vigentes)</span>`;
+                        if (!item.alcanza) {
                             stockInsuficiente = true;
                         }
+                        const lotes = (item.lotes || []).map(l => `<small class="d-block text-muted">Lote ${esc(l.lote)}${l.vence ? ' · vence ' + l.vence : ''}: ${l.cantidad} u.</small>`).join('');
+                        const comercial = item.nombre_comercial ? ` <small class="text-muted">(${esc(item.nombre_comercial)})</small>` : '';
 
                         htmlRows += `
                             <tr>
-                                <td><strong>${item.nombre_comercial}</strong> <br><small class="text-muted">${item.presentacion}</small></td>
-                                <td class="text-center"><span class="badge badge-primary style="font-size:14px;">${item.cantidad_solicitada}</span></td>
-                                <td>${item.dosificacion}</td>
-                                <td>${badgeStock}</td>
+                                <td><strong>${esc(item.nombre_generico)}</strong>${comercial}<br><small class="text-muted">${esc(item.presentacion)}</small></td>
+                                <td class="text-center"><span class="badge badge-primary" style="font-size:14px;">${item.cantidad_solicitada}</span></td>
+                                <td>${esc(item.dosificacion)}</td>
+                                <td>${badgeStock}${lotes}</td>
                             </tr>
                         `;
                     });
@@ -67,8 +69,15 @@ $(document).ready(function() {
     $('#btnEntregarFormula').on('click', function() {
         let formulaId = $('#hdnFormulaId').val();
 
-        if(!confirm('¿Estás seguro de que deseas confirmar la entrega de estos medicamentos? Esta acción descontará el inventario.')) return;
-
+        Swal.fire({
+            title: '¿Confirmar la entrega?',
+            text: 'Se descontarán del inventario los lotes indicados y quedará registrado en el kardex.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Sí, entregar',
+            cancelButtonText: 'Cancelar'
+        }).then(function (r) {
+        if (!r.isConfirmed) return;
         $.ajax({
             url: 'ajax/farmacia_action.php?action=despachar_formula',
             method: 'POST',
@@ -83,6 +92,7 @@ $(document).ready(function() {
                     toastr.error(response.message);
                 }
             }
+        });
         });
     });
 });

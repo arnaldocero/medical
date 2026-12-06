@@ -1,4 +1,4 @@
--- Estructura completa de Medical Creations (migraciones 001 a 009 incluidas) para el ambiente de DEMOSTRACIÓN.
+-- Estructura completa de Medical Creations (migraciones 001 a 010 incluidas) para el ambiente de DEMOSTRACIÓN.
 -- Generado desde la base de pruebas; la carga scripts/demo/crear_demo.php. No contiene datos de personas.
 
 
@@ -733,6 +733,55 @@ CREATE TABLE `manuales` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `medicamento_lotes` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `clinica_id` int(11) NOT NULL,
+  `centro_id` int(11) DEFAULT NULL,
+  `medicamento_id` int(11) NOT NULL,
+  `numero_lote` varchar(50) NOT NULL,
+  `fecha_vencimiento` date DEFAULT NULL,
+  `cantidad_inicial` int(11) NOT NULL DEFAULT 0,
+  `cantidad_disponible` int(11) NOT NULL DEFAULT 0,
+  `costo_unitario` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `proveedor` varchar(150) DEFAULT NULL,
+  `observacion` varchar(255) DEFAULT NULL,
+  `usuario_id` int(11) DEFAULT NULL,
+  `fecha_ingreso` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_lote_medicamento` (`medicamento_id`,`fecha_vencimiento`),
+  KEY `idx_lote_vence` (`centro_id`,`fecha_vencimiento`),
+  CONSTRAINT `fk_lote_medicamento` FOREIGN KEY (`medicamento_id`) REFERENCES `medicamentos` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `medicamento_movimientos` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `clinica_id` int(11) NOT NULL,
+  `centro_id` int(11) DEFAULT NULL,
+  `medicamento_id` int(11) NOT NULL,
+  `lote_id` int(11) DEFAULT NULL,
+  `tipo` varchar(20) NOT NULL,
+  `entrada` int(11) NOT NULL DEFAULT 0,
+  `salida` int(11) NOT NULL DEFAULT 0,
+  `saldo` int(11) NOT NULL DEFAULT 0,
+  `saldo_lote` int(11) NOT NULL DEFAULT 0,
+  `costo_unitario` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `documento` varchar(80) DEFAULT NULL,
+  `formula_id` int(11) DEFAULT NULL,
+  `observacion` varchar(255) DEFAULT NULL,
+  `usuario_id` int(11) DEFAULT NULL,
+  `fecha` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_mov_medicamento` (`medicamento_id`,`fecha`),
+  KEY `idx_mov_formula` (`formula_id`),
+  KEY `fk_mov_lote` (`lote_id`),
+  CONSTRAINT `fk_mov_lote` FOREIGN KEY (`lote_id`) REFERENCES `medicamento_lotes` (`id`),
+  CONSTRAINT `fk_mov_medicamento` FOREIGN KEY (`medicamento_id`) REFERENCES `medicamentos` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `medicamentos` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `clinica_id` int(11) NOT NULL,
@@ -743,6 +792,8 @@ CREATE TABLE `medicamentos` (
   `stock_actual` int(11) DEFAULT 0,
   `stock_minimo` int(11) DEFAULT 10,
   `codigo_barras` varchar(50) DEFAULT NULL,
+  `codigo_cum` varchar(30) DEFAULT NULL,
+  `registro_invima` varchar(50) DEFAULT NULL,
   `estado` enum('activo','inactivo') DEFAULT 'activo',
   `creado_en` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),

@@ -233,12 +233,31 @@ foreach ([[$sedeCentro, 'SEDC'], [$sedeNorte, 'SEDN']] as [$s, $prefijo]) {
 }
 
 // Farmacia e inventario
+// Farmacia por lotes: las existencias entran por el kardex (uno por vencer, uno vencido y uno bajo el mínimo, para las alertas)
+require_once $raiz . '/config/farmacia.php';
 $medicamento = [];
-foreach ([['ACETAMINOFÉN', 'DOLEX', 'TABLETA 500 MG', 200], ['LOSARTÁN', 'COZAAR', 'TABLETA 50 MG', 120], ['METFORMINA', 'GLUCOPHAGE', 'TABLETA 850 MG', 150],
-          ['AMOXICILINA', 'AMOXIL', 'CÁPSULA 500 MG', 90], ['IBUPROFENO', 'ADVIL', 'TABLETA 400 MG', 8], ['LORATADINA', 'CLARITYNE', 'TABLETA 10 MG', 60]] as [$gen, $com, $pres, $stock]) {
+foreach ([
+    ['ACETAMINOFÉN', 'DOLEX', 'TABLETA 500 MG', '19943251-1', [['AC2501', 25, 40], ['AC2604', 420, 160]]],
+    ['LOSARTÁN', 'COZAAR', 'TABLETA 50 MG', '20004585-2', [['LS2611', 300, 120]]],
+    ['METFORMINA', 'GLUCOPHAGE', 'TABLETA 850 MG', '19970524-3', [['MT2603', 240, 150]]],
+    ['AMOXICILINA', 'AMOXIL', 'CÁPSULA 500 MG', '19904420-4', [['AM2410', -10, 12], ['AM2608', 280, 90]]],
+    ['IBUPROFENO', 'ADVIL', 'TABLETA 400 MG', '19960322-5', [['IB2605', 200, 8]]],
+    ['LORATADINA', 'CLARITYNE', 'TABLETA 10 MG', '19955811-6', [['LR2612', 365, 60]]],
+] as [$gen, $com, $pres, $cum, $lotes]) {
     foreach ($sedes as $s) {
-        $medicamento[$gen][$s] = insertar($pdo, 'medicamentos', ['clinica_id' => $clinica, 'centro_id' => $s, 'nombre_generico' => $gen, 'nombre_comercial' => $com,
-            'presentacion' => $pres, 'stock_actual' => $stock, 'stock_minimo' => 10, 'codigo_barras' => null, 'estado' => 'activo']);
+        $id = insertar($pdo, 'medicamentos', ['clinica_id' => $clinica, 'centro_id' => $s, 'nombre_generico' => $gen, 'nombre_comercial' => $com,
+            'presentacion' => $pres, 'stock_actual' => 0, 'stock_minimo' => 10, 'codigo_barras' => null, 'codigo_cum' => $cum, 'estado' => 'activo']);
+        $medicamento[$gen][$s] = $id;
+        $fila = $pdo->query("SELECT * FROM medicamentos WHERE id = $id")->fetch();
+        $pdo->beginTransaction();
+        foreach ($lotes as [$lote, $diasVence, $cantidad]) {
+            // Un lote "vencido" entra con fecha futura y luego se le pone su fecha real (así lo trae la demo)
+            $loteId = farmaciaEntrada($pdo, $fila, $lote, $hoy->modify('+' . max($diasVence, 30) . ' day')->format('Y-m-d'), $cantidad, 350, 'DISTRIBUIDORA DEMO S.A.S.', 'FV-DEMO-' . $lote, 'ENTRADA', $admin);
+            if ($diasVence < 0) {
+                $pdo->exec("UPDATE medicamento_lotes SET fecha_vencimiento = '" . $dia($diasVence) . "' WHERE id = $loteId");
+            }
+        }
+        $pdo->commit();
     }
 }
 foreach ([['INS-001', 'GUANTES DE NITRILO CAJA X 100', 'Insumos', 40, 10, '+300'], ['INS-002', 'TAPABOCAS QUIRÚRGICO CAJA X 50', 'Insumos', 25, 10, '+400'],
@@ -319,6 +338,11 @@ foreach ([[0, 'DESPACHADA', [['LOSARTÁN', 30, '1 TABLETA CADA 24 HORAS']]], [1,
     foreach ($items as [$gen, $cant, $dosis]) {
         insertar($pdo, 'formula_detalles', ['formula_id' => $formula, 'medicamento_id' => $medicamento[$gen][$sedeCentro], 'cantidad_solicitada' => $cant,
             'cantidad_despachada' => $estado === 'DESPACHADA' ? $cant : 0, 'dosificacion' => $dosis]);
+        if ($estado === 'DESPACHADA') {   // el despacho sale del kardex por lotes (FEFO)
+            $pdo->beginTransaction();
+            farmaciaSalidaFEFO($pdo, $medicamento[$gen][$sedeCentro], $cant, ['documento' => "FÓRMULA #$formula", 'formula_id' => $formula, 'usuario_id' => $enfer]);
+            $pdo->commit();
+        }
     }
 }
 paso('6 atenciones anteriores con historia clínica, odontograma y fórmulas (una pendiente de despacho)');
