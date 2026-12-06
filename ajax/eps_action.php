@@ -29,7 +29,7 @@ try {
     // --- ACCIÓN: LISTAR EPS (FILTRADO POR CLÍNICA) ---
     if ($action === 'listar') {
         // Filtramos estrictamente por la clínica del usuario en sesión
-        $query = "SELECT id, nombre, codigo_minsalud, estado, created_at 
+        $query = "SELECT id, nombre, codigo_minsalud, nit, estado, created_at 
                   FROM eps 
                   WHERE clinica_id = ? 
                   ORDER BY nombre ASC";
@@ -45,6 +45,7 @@ try {
     if ($action === 'registrar') {
         $nombre = trim($_POST['nombre'] ?? '');
         $codigo_minsalud = trim($_POST['codigo_minsalud'] ?? '');
+        $nit = preg_replace('/[^0-9-]/', '', $_POST['nit'] ?? '') ?: null;
 
         if (empty($nombre) || empty($codigo_minsalud)) {
             echo json_encode(["status" => "warning", "message" => "Todos los campos obligatorios son requeridos."]);
@@ -60,8 +61,8 @@ try {
         }
 
         // Insertamos asociando la entidad a la clínica activa
-        $stmt = $pdo->prepare("INSERT INTO eps (clinica_id, nombre, codigo_minsalud, estado) VALUES (?, ?, ?, 1)");
-        $stmt->execute([$clinica_id, $nombre, $codigo_minsalud]);
+        $stmt = $pdo->prepare("INSERT INTO eps (clinica_id, nombre, codigo_minsalud, nit, estado) VALUES (?, ?, ?, ?, 1)");
+        $stmt->execute([$clinica_id, $nombre, $codigo_minsalud, $nit]);
 
         echo json_encode(["status" => "success", "message" => "EPS registrada correctamente en el sistema."]);
         exit();
@@ -72,6 +73,7 @@ try {
         $id = intval($_POST['eps_id'] ?? 0);
         $nombre = trim($_POST['nombre'] ?? '');
         $codigo_minsalud = trim($_POST['codigo_minsalud'] ?? '');
+        $nit = preg_replace('/[^0-9-]/', '', $_POST['nit'] ?? '') ?: null;
 
         if ($id === 0 || empty($nombre) || empty($codigo_minsalud)) {
             echo json_encode(["status" => "warning", "message" => "Faltan parámetros obligatorios para procesar la edición."]);
@@ -87,8 +89,8 @@ try {
         }
 
         // Validamos por seguridad que la EPS que se intenta editar pertenezca a su clínica
-        $stmtUpdate = $pdo->prepare("UPDATE eps SET nombre = ?, codigo_minsalud = ? WHERE id = ? AND clinica_id = ?");
-        $stmtUpdate->execute([$nombre, $codigo_minsalud, $id, $clinica_id]);
+        $stmtUpdate = $pdo->prepare("UPDATE eps SET nombre = ?, codigo_minsalud = ?, nit = ? WHERE id = ? AND clinica_id = ?");
+        $stmtUpdate->execute([$nombre, $codigo_minsalud, $nit, $id, $clinica_id]);
 
         echo json_encode(["status" => "success", "message" => "Información de la EPS actualizada exitosamente."]);
         exit();

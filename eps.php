@@ -73,6 +73,11 @@ require_once 'config/db.php';
                             <input type="text" name="codigo_minsalud" id="codigo_minsalud" class="form-control" placeholder="Ej: EPS001" required>
                         </div>
                         <div class="col-md-12 mb-3">
+                            <label for="nit_eps">NIT de la EPS</label>
+                            <input type="text" name="nit" id="nit_eps" class="form-control" placeholder="Ej: 900156264-2" maxlength="20">
+                            <small class="text-muted">La EPS es quien recibe la factura electrónica: sin NIT no se puede enviar a la DIAN.</small>
+                        </div>
+                        <div class="col-md-12 mb-3">
                             <label>Nombre de la EPS *</label>
                             <input type="text" name="nombre" id="nombre" class="form-control" placeholder="Nombre completo de la entidad" required>
                         </div>

@@ -22,8 +22,12 @@ $stmtF = $pdo->prepare("SELECT
                             pd.telefono_contacto,
                             pd.direccion,
                             pd.contacto_emergencia_nombre,
-                            pd.contacto_emergencia_telefono
+                            pd.contacto_emergencia_telefono,
+                            cm.nombre_centro, cm.nit AS nit_sede, cm.direccion AS dir_sede, cm.ciudad AS ciudad_sede, cm.telefono AS tel_sede,
+                            r.numero_resolucion, r.prefijo, r.numero_inicial, r.numero_final, r.fecha_resolucion, r.fecha_vencimiento AS vence_resolucion
                         FROM facturas f
+                        INNER JOIN centros_medicos cm ON cm.id = f.centro_id
+                        LEFT JOIN dian_resoluciones r ON r.id = f.dian_resolucion_id
                         INNER JOIN usuarios_clinicas u ON f.paciente_id = u.id
                         LEFT JOIN pacientes_datos pd ON u.id = pd.usuario_id
                         LEFT JOIN contratos c ON f.contrato_id = c.id
@@ -48,6 +52,12 @@ $detalles = $stmtD->fetchAll(PDO::FETCH_ASSOC);
 $stmtN = $pdo->prepare("SELECT numero_nota, total, fecha_emision FROM notas_credito WHERE factura_id = ? ORDER BY id");
 $stmtN->execute([$factura_id]);
 $notas = $stmtN->fetchAll(PDO::FETCH_ASSOC);
+
+// Factura electrónica: CUFE y código QR si la DIAN (o el modo simulado) la aceptó
+require_once 'config/facturacion_electronica.php';
+$fe = feRegistro($pdo, $factura_id, null);
+$feAceptada = $fe && $fe['estado'] === 'aceptado' && $fe['cufe'];
+$feSimulada = $feAceptada && $fe['proveedor'] === 'simulado';
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -86,12 +96,12 @@ $notas = $stmtN->fetchAll(PDO::FETCH_ASSOC);
         <table class="header-table">
             <tr>
                 <td>
-                    <span class="title">RIPS & FACTURACIÓN</span><br>
-                    Cuidado Médico Profesional<br>
-                    Clínica ID: <?= $clinica_id ?>
+                    <span class="title"><?= htmlspecialchars($factura['nombre_centro']) ?></span><br>
+                    NIT <?= htmlspecialchars($factura['nit_sede']) ?><br>
+                    <?= htmlspecialchars(trim($factura['dir_sede'] . ' ' . $factura['ciudad_sede'])) ?><?= $factura['tel_sede'] ? ' · Tel. ' . htmlspecialchars($factura['tel_sede']) : '' ?>
                 </td>
                 <td style="text-align: right;">
-                    <strong style="font-size: 18px; color: #1f385c;">COMPROBANTE DE FACTURA</strong><br>
+                    <strong style="font-size: 18px; color: #1f385c;"><?= $feAceptada ? 'FACTURA ELECTRÓNICA DE VENTA' : 'COMPROBANTE DE FACTURA' ?></strong><br>
                     <strong>Radicado:</strong> <?= $factura['numero_factura'] ?><br>
                     <strong>Fecha:</strong> <?= date('d/m/Y', strtotime($factura['fecha_emision'])) ?>
                 </td>
@@ -153,12 +163,38 @@ $notas = $stmtN->fetchAll(PDO::FETCH_ASSOC);
         </div>
         <?php endif; ?>
 
+        <?php if ($feAceptada): ?>
+        <table style="width: 100%; margin-top: 20px; font-size: 11px; border-top: 1px solid #dee2e6;">
+            <tr>
+                <td style="vertical-align: top; padding-top: 10px;">
+                    <strong>CUFE:</strong> <span style="word-break: break-all;"><?= htmlspecialchars($fe['cufe']) ?></span><br>
+                    <?php if ($factura['numero_resolucion']): ?>
+                    Resolución DIAN <?= htmlspecialchars($factura['numero_resolucion']) ?> del <?= date('d/m/Y', strtotime($factura['fecha_resolucion'])) ?>,
+                    prefijo <?= htmlspecialchars($factura['prefijo']) ?> del <?= (int) $factura['numero_inicial'] ?> al <?= (int) $factura['numero_final'] ?>, vigente hasta <?= date('d/m/Y', strtotime($factura['vence_resolucion'])) ?>.<br>
+                    <?php endif; ?>
+                    Servicios de salud excluidos de IVA.
+                    <?php if ($feSimulada): ?><br><strong style="color: #dc3545;">DOCUMENTO SIMULADO · SIN VALIDEZ FISCAL (no fue transmitido a la DIAN)</strong><?php endif; ?>
+                </td>
+                <td style="width: 130px; text-align: right; padding-top: 10px;"><div id="qrFactura" data-qr="<?= htmlspecialchars($feSimulada ? 'SIMULADO - SIN VALIDEZ FISCAL - CUFE ' . $fe['cufe'] : ($fe['qr_url'] ?: $fe['cufe'])) ?>"></div></td>
+            </tr>
+        </table>
+        <?php endif; ?>
+
         <div style="margin-top: 50px; font-size: 11px; text-align: center; color: #777;">
-            Este documento es una representación impresa de los servicios liquidados en el sistema médico institucional.<br>
+            <?= $feAceptada ? 'Representación gráfica de la factura electrónica de venta.' : 'Este documento es una representación impresa de los servicios liquidados en el sistema médico institucional.' ?><br>
             Gracias por su confianza.
         </div>
     </div>
 
+    <?php if ($feAceptada): ?>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script>
+        (function () {
+            var el = document.getElementById('qrFactura');
+            if (el && window.QRCode) { new QRCode(el, { text: el.getAttribute('data-qr'), width: 110, height: 110 }); }
+        })();
+    </script>
+    <?php endif; ?>
     <!-- Lanzar diálogo de impresión automáticamente al cargar la página -->
     <script>
         window.onload = function() {

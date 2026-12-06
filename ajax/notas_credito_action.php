@@ -8,6 +8,7 @@ session_start();
 require_once __DIR__ . '/../config/security.php';
 requerirPermisoAJAX('financiero.notas_credito');
 require_once '../config/db.php';
+require_once '../config/facturacion_electronica.php';
 header('Content-Type: application/json; charset=utf-8');
 
 const CONCEPTOS_NC = [
@@ -163,7 +164,9 @@ try {
                  'concepto' => $concepto, 'tipo' => $tipo, 'motivo' => $motivo,
                  'lineas' => array_map(fn($n) => ['servicio' => $n['linea']['codigo_cups'], 'cantidad' => $n['cantidad'], 'valor' => $n['valor']], $lineasNota)]);
 
-            echo json_encode(['status' => 'success', 'message' => "Nota crédito $numero emitida por $" . number_format($total, 0, ',', '.') . ". La factura queda: $estadoFactura.",
+            // Envío automático a la DIAN si la sede tiene proveedor tecnológico (requiere la factura ya aceptada)
+            $textoFE = feEnvioAutomatico($pdo, (int) $factura['id'], $clinica_id, (int) $notaId, intval($_SESSION['id']));
+            echo json_encode(['status' => 'success', 'message' => "Nota crédito $numero emitida por $" . number_format($total, 0, ',', '.') . ". La factura queda: $estadoFactura." . $textoFE,
                               'nota_id' => $notaId, 'numero' => $numero], JSON_UNESCAPED_UNICODE);
             break;
 

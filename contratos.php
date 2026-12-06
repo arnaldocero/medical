@@ -6,6 +6,7 @@ protegerPagina('financiero.contratos');
 if (!isset($_SESSION['id']) || !isset($_SESSION['clinica'])) { header("Location: login.php"); exit(); }
 
 require_once 'config/db.php';
+require_once 'config/rips.php';
 $clinica_id = intval($_SESSION['clinica']);
 
 // Precarga de EPS de la clínica para el select del formulario modal
@@ -118,6 +119,26 @@ include 'layout/sidebar.php';
                         </div>
                     </div>
 
+                    <div class="row">
+                        <div class="col-md-4 form-group">
+                            <label>Modalidad de pago *</label>
+                            <select name="modalidad_pago" class="form-control" required>
+                                <?= opcionesCatalogoRips($pdo, 'modalidadPago', '04') ?>
+                            </select>
+                        </div>
+                        <div class="col-md-5 form-group">
+                            <label>Cobertura o plan de beneficios *</label>
+                            <select name="cobertura_plan" class="form-control" required>
+                                <?= opcionesCatalogoRips($pdo, 'coberturaPlan', '01') ?>
+                            </select>
+                        </div>
+                        <div class="col-md-3 form-group">
+                            <label>Número de póliza</label>
+                            <input type="text" name="numero_poliza" class="form-control" maxlength="50" placeholder="Si aplica">
+                        </div>
+                    </div>
+                    <small class="text-muted d-block mb-3">Estos datos viajan en la factura electrónica de salud (Documento Técnico 2 del Ministerio).</small>
+
                     <div class="form-group">
                         <label>Objeto del Contrato / Notas Adicionales</label>
                         <textarea name="objeto_contrato" class="form-control" rows="3" placeholder="Detalles de topes presupuestales, exclusiones, cápitas..."></textarea>
@@ -126,6 +147,41 @@ include 'layout/sidebar.php';
                 <div class="modal-footer justify-content-between">
                     <button type="button" class="btn btn-default" data-dismiss="modal">Cerrar</button>
                     <button type="submit" class="btn btn-success">Activar Contrato</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: DATOS DE SALUD DEL CONTRATO (factura electrónica) -->
+<div class="modal fade" id="modalSaludContrato" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="formSaludContrato">
+                <input type="hidden" name="action" value="salud">
+                <input type="hidden" name="contrato_id" id="saludContratoId">
+                <div class="modal-header bg-info">
+                    <h5 class="modal-title"><i class="fas fa-notes-medical"></i> Datos de salud · <span id="saludContratoNumero"></span></h5>
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>Modalidad de pago *</label>
+                        <select name="modalidad_pago" id="saludModalidad" class="form-control" required><?= opcionesCatalogoRips($pdo, 'modalidadPago') ?></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Cobertura o plan de beneficios *</label>
+                        <select name="cobertura_plan" id="saludCobertura" class="form-control" required><?= opcionesCatalogoRips($pdo, 'coberturaPlan') ?></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Número de póliza</label>
+                        <input type="text" name="numero_poliza" id="saludPoliza" class="form-control" maxlength="50">
+                    </div>
+                    <small class="text-muted">Aplica a las facturas que se emitan desde ahora; las ya emitidas conservan sus datos.</small>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-info">Guardar</button>
                 </div>
             </form>
         </div>

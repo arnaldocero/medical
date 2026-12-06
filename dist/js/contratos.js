@@ -32,11 +32,32 @@ $(document).ready(function () {
                         ? `<button class="btn btn-secondary btn-sm btnStatusContrato" data-id="${row.id}" data-estado="0" title="Suspender Contrato"><i class="fas fa-lock"></i></button>`
                         : `<button class="btn btn-success btn-sm btnStatusContrato" data-id="${row.id}" data-estado="1" title="Reactivar Contrato"><i class="fas fa-lock-open"></i></button>`;
 
-                    return `<div class="text-center">${btnEstado}</div>`;
+                    const btnSalud = `<button class="btn btn-info btn-sm btnSaludContrato" title="Datos de salud (factura electrónica)" data-id="${row.id}" data-numero="${$('<div>').text(row.numero_contrato).html()}" data-modalidad="${row.modalidad_pago}" data-cobertura="${row.cobertura_plan}" data-poliza="${$('<div>').text(row.numero_poliza || '').html()}"><i class="fas fa-notes-medical"></i></button>`;
+                    return `<div class="text-center text-nowrap">${btnSalud} ${btnEstado}</div>`;
                 }
             }
         ],
         "language": { "url": "https://cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json" }
+    });
+
+    // Datos de salud del contrato (modalidad de pago, cobertura, póliza)
+    $(document).on('click', '.btnSaludContrato', function () {
+        $('#saludContratoId').val($(this).attr('data-id'));
+        $('#saludContratoNumero').text($(this).attr('data-numero'));
+        $('#saludModalidad').val($(this).attr('data-modalidad'));
+        $('#saludCobertura').val($(this).attr('data-cobertura'));
+        $('#saludPoliza').val($(this).attr('data-poliza'));
+        $('#modalSaludContrato').modal('show');
+    });
+    $('#formSaludContrato').on('submit', function (e) {
+        e.preventDefault();
+        $.post(actionUrl, $(this).serialize(), function (res) {
+            Swal.fire(res.status === 'success' ? 'Listo' : 'Atención', res.message, res.status === 'success' ? 'success' : 'warning');
+            if (res.status === 'success') {
+                $('#modalSaludContrato').modal('hide');
+                tabla.ajax.reload(null, false);
+            }
+        }, 'json');
     });
 
     // Envío del Formulario vía AJAX

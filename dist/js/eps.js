@@ -10,7 +10,14 @@ $(document).ready(function () {
             "dataSrc": "" 
         },
         "columns": [
-            { "data": "codigo_minsalud" },
+            {
+                "data": "codigo_minsalud",
+                "render": function (data, type, row) {
+                    return $('<div>').text(data).html() + (row.nit
+                        ? `<small class="d-block text-muted">NIT ${$('<div>').text(row.nit).html()}</small>`
+                        : '<small class="d-block text-danger">Sin NIT</small>');
+                }
+            },
             { "data": "nombre" },
             { "data": "created_at" },
             { 
@@ -34,7 +41,8 @@ $(document).ready(function () {
                         <button class="btn btn-warning btn-sm btnEditarEps" 
                             data-id="${row.id}" 
                             data-nombre="${row.nombre}"
-                            data-codigo="${row.codigo_minsalud}">
+                            data-codigo="${row.codigo_minsalud}"
+                            data-nit="${row.nit || ''}">
                             <i class="fas fa-edit"></i>
                         </button>
                         ${btnEstado}
@@ -63,7 +71,8 @@ $(document).ready(function () {
         $('#action').val('editar');
         $('#eps_id').val($(this).data('id'));
         $('#nombre').val($(this).data('nombre'));
-        $('#codigo_minsalud').val($(this).data('codigo'));
+        $('#codigo_minsalud').val($(this).attr('data-codigo'));
+        $('#nit_eps').val($(this).attr('data-nit'));
         $('#modalTitle').html('<i class="fas fa-edit"></i> Modificar EPS');
         $('#modalEPS').modal('show');
     });

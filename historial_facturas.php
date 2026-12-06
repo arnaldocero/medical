@@ -6,11 +6,13 @@ protegerPagina('financiero.historial');
 if (!isset($_SESSION['id']) || !isset($_SESSION['clinica'])) { header("Location: login.php"); exit(); }
 
 require_once 'config/db.php';
+require_once 'config/facturacion_electronica.php';
 $clinica_id = intval($_SESSION['clinica']);
 
 // Consulta avanzada para listar cabeceras de facturas con nombres de pacientes y EPS
 $query = "SELECT f.id, f.numero_factura, f.subtotal, f.total, f.metodo_pago, f.estado, f.fecha_emision,
                  (SELECT COALESCE(SUM(n.total), 0) FROM notas_credito n WHERE n.factura_id = f.id) AS total_notas,
+                 (SELECT CONCAT(fe.estado, '|', fe.proveedor) FROM fe_documentos fe WHERE fe.factura_id = f.id AND fe.nota_id IS NULL ORDER BY fe.id DESC LIMIT 1) AS estado_fe,
                  u.nombre AS nombre_paciente,
                  e.nombre AS nombre_eps
           FROM facturas f
@@ -78,6 +80,13 @@ include 'layout/sidebar.php';
                                             <small class="d-block text-muted">Saldo $ <?= number_format($saldo, 0, ',', '.') ?></small>
                                         <?php else: ?>
                                             <span class="badge badge-success">EMITIDA</span>
+                                        <?php endif; ?>
+                                        <?php
+                                        // Estado ante la DIAN (facturación electrónica por proveedor tecnológico)
+                                        [$estadoFe, $proveedorFe] = array_pad(explode('|', (string) $f['estado_fe']), 2, '');
+                                        if ($estadoFe !== ''):
+                                            [$textoFe, $colorFe] = FE_ESTADOS[$estadoFe] ?? FE_ESTADOS['pendiente']; ?>
+                                            <small class="d-block mt-1"><span class="badge badge-<?= $colorFe ?>">DIAN: <?= $textoFe ?></span><?= $proveedorFe === 'simulado' ? ' <span class="badge badge-light border">simulado</span>' : '' ?></small>
                                         <?php endif; ?>
                                     </td>
                                     <td class="text-center text-nowrap">

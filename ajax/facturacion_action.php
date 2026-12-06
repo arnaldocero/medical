@@ -13,6 +13,7 @@ if (!isset($_SESSION['id']) || !isset($_SESSION['clinica'])) {
 }
 
 require_once '../config/db.php';
+require_once '../config/facturacion_electronica.php';
 $action = $_POST['action'] ?? '';
 $clinica_id = intval($_SESSION['clinica']);
 
@@ -180,10 +181,14 @@ try {
 
             // 3. Validar líneas y recalcular precios en el servidor (no se confía en el precio enviado por el navegador)
             $manual_id = 0;
+            // Campos del sector salud de la factura electrónica (Documento Técnico 2): particular = cobertura 15, sin contrato 07
+            $salud = ['modalidad_pago' => '04', 'cobertura_plan' => '15', 'factura_sin_contrato' => '07'];
             if ($contrato_id) {
-                $stmtContrato = $pdo->prepare("SELECT manual_id FROM contratos WHERE id = ? AND clinica_id = ? AND estado = 1");
+                $stmtContrato = $pdo->prepare("SELECT manual_id, modalidad_pago, cobertura_plan FROM contratos WHERE id = ? AND clinica_id = ? AND estado = 1");
                 $stmtContrato->execute([$contrato_id, $clinica_id]);
-                $manual_id = intval($stmtContrato->fetchColumn());
+                $contrato = $stmtContrato->fetch(PDO::FETCH_ASSOC) ?: [];
+                $manual_id = intval($contrato['manual_id'] ?? 0);
+                $salud = ['modalidad_pago' => $contrato['modalidad_pago'] ?? null, 'cobertura_plan' => $contrato['cobertura_plan'] ?? null, 'factura_sin_contrato' => null];
                 if ($manual_id === 0) {
                     throw new Exception("El contrato de la EPS no está vigente.");
                 }
@@ -231,11 +236,11 @@ try {
             // 4. Insertar Cabecera de Factura (Guardando la relación a la resolución que la generó)
             // Agregamos la columna 'dian_resolucion_id' a la factura para trazabilidad y auditorías futuras
             $queryFactura = "INSERT INTO facturas (clinica_id, centro_id, dian_resolucion_id, paciente_id, contrato_id, numero_factura, subtotal, total, metodo_pago,
-                                                   concepto_recaudo, valor_recaudo, num_doc_recaudo, estado, fecha_emision)
-                             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EMITIDA', NOW())";
+                                                   concepto_recaudo, valor_recaudo, num_doc_recaudo, modalidad_pago, cobertura_plan, factura_sin_contrato, estado, fecha_emision)
+                             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EMITIDA', NOW())";
             $stmtFactura = $pdo->prepare($queryFactura);
             $stmtFactura->execute([$clinica_id, $centro_id, $dian_resolucion_id, $paciente_id, $contrato_id, $numero_factura, $subtotal, $total, $metodo_pago,
-                                   $concepto_recaudo, $valor_recaudo, $num_doc_recaudo]);
+                                   $concepto_recaudo, $valor_recaudo, $num_doc_recaudo, $salud['modalidad_pago'], $salud['cobertura_plan'], $salud['factura_sin_contrato']]);
             $factura_id = $pdo->lastInsertId();
 
 
@@ -266,9 +271,11 @@ try {
             auditar($pdo, 'factura', 'emitir', $factura_id, "Emitió la factura $numero_factura por $" . number_format($total, 0, ',', '.'), null, [
                 'numero' => $numero_factura, 'paciente_id' => $paciente_id, 'total' => $total, 'contrato_id' => $contrato_id,
                 'dian_resolucion_id' => $dian_resolucion_id, 'metodo_pago' => $metodo_pago, 'detalles' => $detalles]);
+            // Si la sede tiene proveedor tecnológico con envío automático, la factura sale de una vez a la DIAN
+            $textoFE = feEnvioAutomatico($pdo, (int) $factura_id, $clinica_id, null, intval($_SESSION['id']));
             echo json_encode([
                 "status" => "success", 
-                "message" => "Factura $numero_factura generada correctamente conforme a la ley.", 
+                "message" => "Factura $numero_factura generada correctamente conforme a la ley." . $textoFE, 
                 "factura_id" => $factura_id
             ]);
             exit();

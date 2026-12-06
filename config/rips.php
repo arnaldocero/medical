@@ -428,6 +428,20 @@ function construirRips(PDO $pdo, int $facturaId, int $clinicaId, ?int $notaId = 
         }
     }
 
+    // El MUV valida el RIPS junto con el XML de la factura ya aceptada por la DIAN
+    try {
+        $stmtFe = $pdo->prepare("SELECT estado, proveedor FROM fe_documentos WHERE factura_id = ? AND nota_id <=> ? ORDER BY id DESC LIMIT 1");
+        $stmtFe->execute([$facturaId, $nota ? (int) $nota['id'] : null]);
+        $fe = $stmtFe->fetch(PDO::FETCH_ASSOC);
+        if (!$fe || $fe['estado'] !== 'aceptado') {
+            $avisos[] = ($nota ? 'La nota crédito' : 'La factura') . ' aún no está aceptada por la DIAN (Área financiera › Factura electrónica). El MUV exige el XML validado por la DIAN junto con este RIPS.';
+        } elseif ($fe['proveedor'] === 'simulado') {
+            $avisos[] = 'La factura electrónica es SIMULADA (sin validez fiscal): sirve para practicar, pero el MUV no aceptará este RIPS sin el XML real de la DIAN.';
+        }
+    } catch (PDOException $e) {
+        // Sin la migración 009 no hay módulo de facturación electrónica: no se avisa nada
+    }
+
     $totalDocumento = (float) ($nota ? $nota['total'] : $f['total']);
     if ($lineas && abs($totalReportado - $totalDocumento) > 0.5) {
         $avisos[] = 'La suma de los servicios ($' . number_format($totalReportado, 0, ',', '.') . ') no coincide con el total del documento ($' . number_format($totalDocumento, 0, ',', '.') . ').';

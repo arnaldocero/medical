@@ -243,7 +243,7 @@ if ($nombreUsuario === '') {
         <?php endif; ?>
 
         <!-- CATEGORÍA: ÁREA FINANCIERA -->
-        <?php if (tienePermiso('financiero.eps') || tienePermiso('financiero.manuales') || tienePermiso('financiero.contratos') || tienePermiso('financiero.dian') || tienePermiso('financiero.facturar') || tienePermiso('financiero.historial') || tienePermiso('financiero.rips')): ?>
+        <?php if (tienePermiso('financiero.eps') || tienePermiso('financiero.manuales') || tienePermiso('financiero.contratos') || tienePermiso('financiero.dian') || tienePermiso('financiero.facturar') || tienePermiso('financiero.historial') || tienePermiso('financiero.rips') || tienePermiso('financiero.facturacion_electronica')): ?>
         <li class="nav-item has-treeview">
           <a href="#" class="nav-link">
             <i class="nav-icon fas fa-file-invoice-dollar"></i>
@@ -307,6 +307,15 @@ if ($nombreUsuario === '') {
             </li>
             <?php endif; ?>
             
+            <?php if (tienePermiso('financiero.facturacion_electronica')): ?>
+            <li class="nav-item">
+              <a href="facturacion_electronica.php" class="nav-link">
+                <i class="fas fa-paper-plane nav-icon text-info"></i>
+                <p>Factura Electrónica</p>
+              </a>
+            </li>
+            <?php endif; ?>
+
             <?php if (tienePermiso('financiero.rips')): ?>
             <li class="nav-item">
               <a href="rips.php" class="nav-link">

@@ -13,7 +13,18 @@ if (!isset($_SESSION['id']) || !isset($_SESSION['clinica'])) {
     exit();
 }
 
-require_once '../config/db.php'; 
+require_once '../config/db.php';
+require_once '../config/rips.php';
+
+/** Datos de salud del contrato (tablas oficiales modalidadPago y coberturaPlan). Devuelve [datos, error]. */
+function datosSaludContratoPost(PDO $pdo): array
+{
+    $d = [$_POST['modalidad_pago'] ?? '04', $_POST['cobertura_plan'] ?? '01', mb_substr(trim($_POST['numero_poliza'] ?? ''), 0, 50) ?: null];
+    if (!codigoEnCatalogo($pdo, 'modalidadPago', $d[0]) || !codigoEnCatalogo($pdo, 'coberturaPlan', $d[1])) {
+        return [$d, 'Seleccione la modalidad de pago y la cobertura o plan de beneficios.'];
+    }
+    return [$d, null];
+} 
 
 $action = $_POST['action'] ?? '';
 $clinica_id = intval($_SESSION['clinica']);
@@ -24,7 +35,7 @@ try {
     // --- ACCIÓN: LISTAR CONTRATOS VINCULADOS ---
     if ($action === 'listar') {
         $query = "SELECT c.id, c.numero_contrato, e.nombre AS nombre_eps, m.nombre_manual, 
-                         c.fecha_inicio, c.fecha_fin, c.estado 
+                         c.fecha_inicio, c.fecha_fin, c.estado, c.modalidad_pago, c.cobertura_plan, c.numero_poliza 
                   FROM contratos c
                   INNER JOIN eps e ON c.eps_id = e.id
                   INNER JOIN manuales m ON c.manual_id = m.id
@@ -58,13 +69,41 @@ try {
             exit();
         }
 
+        [$salud, $errorSalud] = datosSaludContratoPost($pdo);
+        if ($errorSalud) {
+            echo json_encode(["status" => "warning", "message" => $errorSalud]);
+            exit();
+        }
+
         // Inserción segura parametrizada
-        $query = "INSERT INTO contratos (clinica_id, eps_id, manual_id, numero_contrato, objeto_contrato, fecha_inicio, fecha_fin, porcentaje_cobertura, estado) 
-                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)";
+        $query = "INSERT INTO contratos (clinica_id, eps_id, manual_id, numero_contrato, objeto_contrato, fecha_inicio, fecha_fin, porcentaje_cobertura,
+                                         modalidad_pago, cobertura_plan, numero_poliza, estado) 
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)";
         $stmt = $pdo->prepare($query);
-        $stmt->execute([$clinica_id, $eps_id, $manual_id, $numero_contrato, $objeto_contrato, $fecha_inicio, $fecha_fin, $porcentaje]);
+        $stmt->execute(array_merge([$clinica_id, $eps_id, $manual_id, $numero_contrato, $objeto_contrato, $fecha_inicio, $fecha_fin, $porcentaje], $salud));
 
         echo json_encode(["status" => "success", "message" => "Contrato legalizado e integrado al sistema con éxito."]);
+        exit();
+    }
+
+    // --- ACCIÓN: DATOS DE SALUD (factura electrónica) ---
+    if ($action === 'salud') {
+        $id = intval($_POST['contrato_id'] ?? 0);
+        [$salud, $errorSalud] = datosSaludContratoPost($pdo);
+        if ($errorSalud) {
+            echo json_encode(["status" => "warning", "message" => $errorSalud]);
+            exit();
+        }
+        $antes = filaAuditoria($pdo, 'SELECT numero_contrato, modalidad_pago, cobertura_plan, numero_poliza FROM contratos WHERE id = ? AND clinica_id = ?', [$id, $clinica_id]);
+        if (!$antes) {
+            echo json_encode(["status" => "warning", "message" => "Contrato no encontrado."]);
+            exit();
+        }
+        $pdo->prepare("UPDATE contratos SET modalidad_pago = ?, cobertura_plan = ?, numero_poliza = ? WHERE id = ? AND clinica_id = ?")
+            ->execute(array_merge($salud, [$id, $clinica_id]));
+        auditar($pdo, 'contrato', 'editar', $id, "Actualizó los datos de salud del contrato {$antes['numero_contrato']}", $antes,
+            filaAuditoria($pdo, 'SELECT numero_contrato, modalidad_pago, cobertura_plan, numero_poliza FROM contratos WHERE id = ?', [$id]));
+        echo json_encode(["status" => "success", "message" => "Datos de salud del contrato actualizados."]);
         exit();
     }
 
