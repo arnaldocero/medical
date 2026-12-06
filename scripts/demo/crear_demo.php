@@ -86,6 +86,9 @@ if (is_file($raiz . '/database/demo/cie10.sql')) {
     paso('CIE-10: ' . ejecutarSql($pdo, $raiz . '/database/demo/cie10.sql') . ' instrucciones');
 }
 $pdo->exec("SET FOREIGN_KEY_CHECKS = 1");
+// Solo en la demo: la enfermera también maneja farmacia e inventario y recepción abre atenciones sin cita
+$pdo->exec("INSERT IGNORE INTO rol_permisos (rol_id, permiso_id) SELECT 10, id FROM permisos WHERE slug IN ('farmacia.despachar', 'farmacia.medicamentos', 'inventario.articulos', 'inventario.movimientos')");
+$pdo->exec("INSERT IGNORE INTO rol_permisos (rol_id, permiso_id) SELECT 3, id FROM permisos WHERE slug = 'citas.express'");
 
 // ---------------------------------------------------------------- utilidades
 function insertar(PDO $pdo, string $tabla, array $datos): int
@@ -161,8 +164,9 @@ $conta = $usuario('ANDRÉS PÉREZ (FACTURACIÓN)', 'demo.facturacion', 4, [$sede
 $enfer = $usuario('PAOLA RUIZ (ENFERMERÍA Y FARMACIA)', 'demo.enfermeria', 10, [$sedeCentro]);
 $medico = $usuario('DR. CARLOS MENDOZA', 'demo.medico', 7, [$sedeCentro, $sedeNorte]);
 $odonto = $usuario('DRA. SOFÍA HERRERA', 'demo.odontologa', 12, [$sedeCentro]);
+$datosMedico = [];   // la fórmula médica referencia datos_medicos.id (no el id del usuario)
 foreach ([[$medico, '72100200', 'RM-08-1234', $esp['MEDICINA GENERAL']], [$odonto, '32200300', 'RO-08-5678', $esp['ODONTOLOGÍA']]] as [$u, $doc, $lic, $e]) {
-    insertar($pdo, 'datos_medicos', ['usuario_id' => $u, 'tipo_documento' => 'CC', 'numero_documento' => $doc, 'licencia_medica' => $lic, 'especialidad' => (string) $e,
+    $datosMedico[$u] = insertar($pdo, 'datos_medicos', ['usuario_id' => $u, 'tipo_documento' => 'CC', 'numero_documento' => $doc, 'licencia_medica' => $lic, 'especialidad' => (string) $e,
         'universidad_egreso' => 'UNIVERSIDAD DEMO', 'anos_experiencia' => 8, 'estado_medico' => 1]);
     insertar($pdo, 'medico_especialidad', ['usuario_id' => $u, 'especialidad_id' => $e]);
 }
@@ -259,11 +263,11 @@ foreach ([
     ['RICARDO JOSÉ VILLA', 'CE', '1001000108', '1983-04-18', 'Masculino', 'B-', 'PART00', '12', '08001', '02'],
 ] as $i => [$nombre, $tipoDoc, $doc, $nac, $genero, $sangre, $codEps, $tipoUsuario, $municipio, $zona]) {
     $id = $usuario($nombre, 'paciente' . ($i + 1) . '.demo', 5, [$sedeCentro]);
-    insertar($pdo, 'pacientes_datos', ['usuario_id' => $id, 'fecha_nacimiento' => $nac, 'genero' => $genero, 'tipo_sangre' => $sangre, 'documento_identidad' => $doc,
+    $datosPaciente = insertar($pdo, 'pacientes_datos', ['usuario_id' => $id, 'fecha_nacimiento' => $nac, 'genero' => $genero, 'tipo_sangre' => $sangre, 'documento_identidad' => $doc,
         'tipo_documento' => $tipoDoc, 'tipo_usuario' => $tipoUsuario, 'telefono_contacto' => '300000010' . ($i + 1), 'direccion' => 'DIRECCIÓN DE EJEMPLO ' . ($i + 1),
         'pais_residencia' => '170', 'municipio_residencia' => $municipio, 'zona_residencia' => $zona, 'pais_origen' => $tipoDoc === 'CE' ? '862' : '170',
         'eps_id' => $eps[$codEps], 'contacto_emergencia_nombre' => 'CONTACTO DE EJEMPLO', 'contacto_emergencia_telefono' => '3000000000']);
-    $paciente[] = ['id' => $id, 'eps' => $codEps, 'nombre' => $nombre];
+    $paciente[] = ['id' => $id, 'datos' => $datosPaciente, 'eps' => $codEps, 'nombre' => $nombre];
 }
 // El paciente 1 también se atiende en la sede norte
 insertar($pdo, 'asignacion_centros', ['clinica_id' => $clinica, 'usuario_id' => $paciente[0]['id'], 'centro_id' => $sedeNorte]);
@@ -309,7 +313,7 @@ foreach ([[36, 'oclusal', 'Caries'], [46, 'oclusal', 'Restaurado'], [18, 'vestib
 // Fórmulas: una despachada (paciente 1) y una pendiente para mostrar el despacho (paciente 2)
 foreach ([[0, 'DESPACHADA', [['LOSARTÁN', 30, '1 TABLETA CADA 24 HORAS']]], [1, 'PENDIENTE', [['METFORMINA', 60, '1 TABLETA CADA 12 HORAS CON LAS COMIDAS'], ['ACETAMINOFÉN', 10, '1 TABLETA CADA 8 HORAS SI HAY DOLOR']]]] as [$k, $estado, $items]) {
     $h = $historias[$k];
-    $formula = insertar($pdo, 'formulas_medicas', ['clinica_id' => $clinica, 'centro_id' => $sedeCentro, 'paciente_id' => $paciente[$h['paciente']]['id'], 'medico_id' => $medico,
+    $formula = insertar($pdo, 'formulas_medicas', ['clinica_id' => $clinica, 'centro_id' => $sedeCentro, 'paciente_id' => $paciente[$h['paciente']]['datos'], 'medico_id' => $datosMedico[$medico],
         'diagnostico_cie10' => $atenciones[$k][7], 'observaciones' => 'FÓRMULA DE EJEMPLO', 'estado' => $estado, 'entregado_por' => $estado === 'DESPACHADA' ? $enfer : null,
         'fecha_entrega' => $estado === 'DESPACHADA' ? $h['fecha'] . ' 11:00:00' : null]);
     foreach ($items as [$gen, $cant, $dosis]) {
