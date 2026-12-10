@@ -172,7 +172,8 @@ foreach ([[$medico, '72100200', 'RM-08-1234', $esp['MEDICINA GENERAL']], [$odont
 }
 // Agenda de lunes a viernes; el médico general también atiende en la sede norte los sábados
 foreach (['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'] as $d) {
-    foreach ([['07:00', '12:00'], ['14:00', '18:00']] as [$ini, $fin]) {
+    // Jornada de mañana, tarde y noche (la noche permite hacer demostraciones en horario nocturno)
+    foreach ([['07:00', '12:00'], ['14:00', '18:00'], ['18:00', '22:00']] as [$ini, $fin]) {
         insertar($pdo, 'disponibilidad_medica', ['clinica_id' => $clinica, 'usuario_id' => $medico, 'especialidad_id' => $esp['MEDICINA GENERAL'], 'centro_id' => $sedeCentro,
             'consultorio_id' => $consultorio['CONSULTORIO 101'], 'dia_semana' => $d, 'hora_inicio' => $ini, 'hora_fin' => $fin, 'duracion_cita' => 20, 'estado' => 1]);
         insertar($pdo, 'disponibilidad_medica', ['clinica_id' => $clinica, 'usuario_id' => $odonto, 'especialidad_id' => $esp['ODONTOLOGÍA'], 'centro_id' => $sedeCentro,
@@ -413,10 +414,10 @@ feEnviar($pdo, $f1, $clinica, $nota, $conta);
 paso('5 facturas (EPS y particulares) aceptadas con factura electrónica SIMULADA, 1 nota crédito y 1 atención por facturar');
 
 // ---------------------------------------------------------------- 8. Agenda de hoy (para la ruta del paciente en vivo)
-$cita($paciente[4]['id'], $medico, $sedeCentro, $C101, '890201', $dia(0), '08:00', 'En Sala', 'FIEBRE Y TOS DESDE HACE 2 DÍAS');
-$cita($paciente[0]['id'], $medico, $sedeCentro, $C101, '890301', $dia(0), '08:20', 'Asignada', 'CONTROL DE PRESIÓN ARTERIAL');
-$cita($paciente[7]['id'], $medico, $sedeCentro, $C101, '890201', $dia(0), '08:40', 'Asignada', 'MALESTAR GENERAL');
-$cita($paciente[2]['id'], $odonto, $sedeCentro, $C102, '890203', $dia(0), '09:00', 'Asignada', 'LIMPIEZA Y REVISIÓN DENTAL');
+$cita($paciente[4]['id'], $medico, $sedeCentro, $C101, '890201', $dia(0), '20:00', 'En Sala', 'FIEBRE Y TOS DESDE HACE 2 DÍAS');
+$cita($paciente[0]['id'], $medico, $sedeCentro, $C101, '890301', $dia(0), '20:20', 'Asignada', 'CONTROL DE PRESIÓN ARTERIAL');
+$cita($paciente[7]['id'], $medico, $sedeCentro, $C101, '890201', $dia(0), '20:40', 'Asignada', 'MALESTAR GENERAL');
+$cita($paciente[2]['id'], $odonto, $sedeCentro, $C102, '890203', $dia(0), '20:30', 'Asignada', 'LIMPIEZA Y REVISIÓN DENTAL');
 $cita($paciente[1]['id'], $medico, $sedeCentro, $C101, '890301', $dia(1), '10:00', 'Asignada', 'CONTROL DE DIABETES Y LECTURA DE EXÁMENES');
 paso('Agenda de hoy: 1 paciente en sala, 3 citas asignadas (médico y odontóloga) y 1 cita para mañana');
 
