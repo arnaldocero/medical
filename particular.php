@@ -56,7 +56,7 @@ include 'layout/sidebar.php';
                             <div class="card-header"><h3 class="card-title"><strong>1.</strong> Paciente</h3></div>
                             <div class="card-body">
                                 <div class="d-flex">
-                                    <div class="flex-grow-1 mr-2">
+                                    <div class="flex-grow-1 mr-2" style="min-width: 0;">
                                         <label class="sr-only" for="parPaciente">Paciente</label>
                                         <select id="parPaciente" class="form-control" style="width:100%;"></select>
                                     </div>
