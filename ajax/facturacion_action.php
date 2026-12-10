@@ -14,31 +14,9 @@ if (!isset($_SESSION['id']) || !isset($_SESSION['clinica'])) {
 
 require_once '../config/db.php';
 require_once '../config/facturacion_electronica.php';
+require_once '../config/facturacion.php';
 $action = $_POST['action'] ?? '';
 $clinica_id = intval($_SESSION['clinica']);
-
-/** Condición SQL: la cita no está cobrada en una factura vigente (si la factura se anuló, se puede facturar de nuevo). */
-function sqlCitaSinFacturar(string $columna): string
-{
-    return "NOT EXISTS (SELECT 1 FROM factura_detalles fdx INNER JOIN facturas fx ON fx.id = fdx.factura_id
-                        WHERE fdx.cita_id = $columna AND fx.estado <> 'ANULADA')";
-}
-
-/** Precio del servicio: tarifa del manual del contrato, o precio particular del portafolio. */
-function precioServicio(PDO $pdo, int $servicioId, int $manualId, int $clinicaId): float
-{
-    if ($manualId > 0) {
-        $stmt = $pdo->prepare("SELECT valor FROM manual_tarifas WHERE manual_id = ? AND servicio_id = ?");
-        $stmt->execute([$manualId, $servicioId]);
-    } else {
-        $stmt = $pdo->prepare("SELECT precio_base FROM servicios WHERE id = ? AND clinica_id = ?");
-        $stmt->execute([$servicioId, $clinicaId]);
-    }
-    $v = $stmt->fetchColumn();
-    return $v === false ? 0.0 : (float) $v;
-}
-
-if (ob_get_length()) ob_clean();
 
 try {
     // --- ACCIÓN 1: DETECTAR CONTRATO Y MANUAL DEL PACIENTE ---
@@ -142,131 +120,15 @@ try {
         }
 
         try {
-            // 1. Iniciamos la transacción atómica de manera inmediata
+            // Emisión con la lógica común (config/facturacion.php): consecutivo DIAN, precios, citas y campos de salud
             $pdo->beginTransaction();
-
-            // 2. BLOQUEO SEGURO (FOR UPDATE): Consultamos y bloqueamos la resolución elegida
-            // Esto evita que dos cajeros tomen el mismo consecutivo al mismo milisegundo.
-            $stmtDian = $pdo->prepare("
-                SELECT id, prefijo, consecutivo_actual, numero_final, fecha_vencimiento, estado 
-                FROM dian_resoluciones 
-                WHERE id = ? AND clinica_id = ? AND centro_id = ?
-                FOR UPDATE
-            ");
-            $stmtDian->execute([$dian_resolucion_id, $clinica_id, $centro_id]);
-            $resolucion = $stmtDian->fetch(PDO::FETCH_ASSOC);
-
-            // Validaciones estrictas de la resolución DIAN antes de quemar folios
-            if (!$resolucion) {
-                throw new Exception("La resolución DIAN seleccionada no existe o no pertenece a esta clínica.");
-            }
-            if ($resolucion['estado'] !== 'activa') {
-                throw new Exception("La resolución seleccionada ya no está activa (Estado actual: " . $resolucion['estado'] . ").");
-            }
-            if (date('Y-m-d') > $resolucion['fecha_vencimiento']) {
-                throw new Exception("La resolución DIAN está vencida desde el " . $resolucion['fecha_vencimiento']);
-            }
-
-            // Calcular el número que le corresponde a esta venta
-            $nuevo_consecutivo = intval($resolucion['consecutivo_actual']) + 1;
-
-            if ($nuevo_consecutivo > intval($resolucion['numero_final'])) {
-                throw new Exception("Rango de numeración agotado. Límite máximo autorizado: " . $resolucion['numero_final']);
-            }
-
-            // Construcción del número legal (Ej: "SETT-1001" o "FAC-1" si no lleva prefijo)
-            $prefijo = !empty($resolucion['prefijo']) ? $resolucion['prefijo'] . "-" : "";
-            $numero_factura = $prefijo . $nuevo_consecutivo;
-
-
-            // 3. Validar líneas y recalcular precios en el servidor (no se confía en el precio enviado por el navegador)
-            $manual_id = 0;
-            // Campos del sector salud de la factura electrónica (Documento Técnico 2): particular = cobertura 15, sin contrato 07
-            $salud = ['modalidad_pago' => '04', 'cobertura_plan' => '15', 'factura_sin_contrato' => '07'];
-            if ($contrato_id) {
-                $stmtContrato = $pdo->prepare("SELECT manual_id, modalidad_pago, cobertura_plan FROM contratos WHERE id = ? AND clinica_id = ? AND estado = 1");
-                $stmtContrato->execute([$contrato_id, $clinica_id]);
-                $contrato = $stmtContrato->fetch(PDO::FETCH_ASSOC) ?: [];
-                $manual_id = intval($contrato['manual_id'] ?? 0);
-                $salud = ['modalidad_pago' => $contrato['modalidad_pago'] ?? null, 'cobertura_plan' => $contrato['cobertura_plan'] ?? null, 'factura_sin_contrato' => null];
-                if ($manual_id === 0) {
-                    throw new Exception("El contrato de la EPS no está vigente.");
-                }
-            }
-            $stmtServ = $pdo->prepare("SELECT id, codigo_cups, tipo_rips FROM servicios WHERE id = ? AND clinica_id = ? AND estado = 1");
-            $stmtCita = $pdo->prepare("SELECT id FROM citas_medicas WHERE id = ? AND paciente_id = ? AND clinica_id = ? AND centro_id = ? AND estado <> 'Cancelada'
-                                       AND " . sqlCitaSinFacturar('citas_medicas.id') . " FOR UPDATE");
-            $lineas = [];
-            $consultasPorCita = [];
-            $subtotal = 0.00;
-            foreach ($detalles as $item) {
-                $s_id = intval($item['servicio_id'] ?? 0);
-                $cant = intval($item['cantidad'] ?? 0);
-                $cita_linea = intval($item['cita_id'] ?? 0) ?: null;
-                $stmtServ->execute([$s_id, $clinica_id]);
-                $servicio = $stmtServ->fetch(PDO::FETCH_ASSOC);
-                if (!$servicio || $cant <= 0) {
-                    throw new Exception("La factura incluye un servicio o una cantidad no válidos.");
-                }
-                if ($servicio['tipo_rips'] !== 'otro' && !$cita_linea) {
-                    throw new Exception("El servicio {$servicio['codigo_cups']} es una consulta o procedimiento: debe facturarse sobre una cita del paciente.");
-                }
-                if ($cita_linea) {
-                    $stmtCita->execute([$cita_linea, $paciente_id, $clinica_id, $centro_id]);
-                    if (!$stmtCita->fetchColumn()) {
-                        throw new Exception("La cita elegida para {$servicio['codigo_cups']} no es del paciente en esta sede, está cancelada o ya fue facturada.");
-                    }
-                }
-                if ($servicio['tipo_rips'] === 'consulta') {
-                    if ($cant !== 1 || isset($consultasPorCita[$cita_linea])) {
-                        throw new Exception("Cada cita se factura con una sola consulta, con cantidad 1.");
-                    }
-                    $consultasPorCita[$cita_linea] = true;
-                }
-                $v_uni = precioServicio($pdo, $s_id, $manual_id, $clinica_id);
-                $subtotal += $cant * $v_uni;
-                $lineas[] = [$s_id, $cita_linea, mb_substr(trim($item['num_autorizacion'] ?? ''), 0, 30) ?: null, $cant, $v_uni, $cant * $v_uni];
-            }
-            $total = $subtotal;
-            if ($valor_recaudo > $total) {
-                throw new Exception("El pago moderador no puede ser mayor que el total de la factura.");
-            }
-
-
-            // 4. Insertar Cabecera de Factura (Guardando la relación a la resolución que la generó)
-            // Agregamos la columna 'dian_resolucion_id' a la factura para trazabilidad y auditorías futuras
-            $queryFactura = "INSERT INTO facturas (clinica_id, centro_id, dian_resolucion_id, paciente_id, contrato_id, numero_factura, subtotal, total, metodo_pago,
-                                                   concepto_recaudo, valor_recaudo, num_doc_recaudo, modalidad_pago, cobertura_plan, factura_sin_contrato, estado, fecha_emision)
-                             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EMITIDA', NOW())";
-            $stmtFactura = $pdo->prepare($queryFactura);
-            $stmtFactura->execute([$clinica_id, $centro_id, $dian_resolucion_id, $paciente_id, $contrato_id, $numero_factura, $subtotal, $total, $metodo_pago,
-                                   $concepto_recaudo, $valor_recaudo, $num_doc_recaudo, $salud['modalidad_pago'], $salud['cobertura_plan'], $salud['factura_sin_contrato']]);
-            $factura_id = $pdo->lastInsertId();
-
-
-            // 5. Insertar Detalle de Factura (cada línea ligada a su cita)
-            $queryDetalle = "INSERT INTO factura_detalles (factura_id, servicio_id, cita_id, num_autorizacion, cantidad, valor_unitario, valor_total) VALUES (?, ?, ?, ?, ?, ?, ?)";
-            $stmtDetalle = $pdo->prepare($queryDetalle);
-
-            foreach ($lineas as $linea) {
-                $stmtDetalle->execute(array_merge([$factura_id], $linea));
-            }
-
-
-            // 6. ACTUALIZAR RESOLUCIÓN DIAN: Avanzar el consecutivo actual en la base de datos
-            // Si el nuevo consecutivo llega al límite exacto, la marcamos de una vez como 'agotada'
-            $nuevo_estado = ($nuevo_consecutivo === intval($resolucion['numero_final'])) ? 'agotada' : 'activa';
-            
-            $stmtUpdateDian = $pdo->prepare("
-                UPDATE dian_resoluciones 
-                SET consecutivo_actual = ?, estado = ? 
-                WHERE id = ?
-            ");
-            $stmtUpdateDian->execute([$nuevo_consecutivo, $nuevo_estado, $dian_resolucion_id]);
-
-
-            // Si todo salió bien, guardamos los cambios de forma permanente
+            $emitida = emitirFactura($pdo, $clinica_id, $centro_id, ['paciente_id' => $paciente_id, 'dian_resolucion_id' => $dian_resolucion_id,
+                'contrato_id' => $contrato_id, 'metodo_pago' => $metodo_pago, 'detalles' => $detalles, 'concepto_recaudo' => $concepto_recaudo,
+                'valor_recaudo' => $valor_recaudo, 'num_doc_recaudo' => $num_doc_recaudo]);
             $pdo->commit();
+            $factura_id = $emitida['id'];
+            $numero_factura = $emitida['numero'];
+            $total = $emitida['total'];
 
             auditar($pdo, 'factura', 'emitir', $factura_id, "Emitió la factura $numero_factura por $" . number_format($total, 0, ',', '.'), null, [
                 'numero' => $numero_factura, 'paciente_id' => $paciente_id, 'total' => $total, 'contrato_id' => $contrato_id,

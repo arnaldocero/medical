@@ -34,9 +34,13 @@ $(document).ready(function() {
                                                </a>`;
                             }
 
+                            // Al particular se le cobra antes de atenderlo: aviso si llegó a la sala sin pasar por caja
+                            const sinPagar = parseInt(p.particular_sin_pagar) === 1
+                                ? '<span class="badge badge-danger d-block mt-1"><i class="fas fa-cash-register"></i> Particular sin pagar</span>' : '';
+
                             htmlFilas += `<tr>
                                 <td><strong>${p.hora_formato}</strong></td>
-                                <td class="text-uppercase">${p.paciente}</td>
+                                <td class="text-uppercase">${p.paciente}${sinPagar}</td>
                                 <td><span class="badge badge-secondary p-2">${p.nombre_consultorio}</span></td>
                                 <td>${badgeEstado}</td>
                                 <td>${botonAccion}</td>

@@ -30,7 +30,7 @@ const FE_ESTADOS = [
 ];
 
 // Conceptos de corrección de la nota crédito: los códigos de la DIAN coinciden con los del sistema (1 a 6)
-const FE_MEDIOS_PAGO = ['EFECTIVO' => '10', 'TARJETA' => '48', 'CREDITO_EPS' => 'ZZZ'];
+const FE_MEDIOS_PAGO = ['EFECTIVO' => '10', 'TARJETA' => '48', 'TRANSFERENCIA' => '47', 'CREDITO_EPS' => 'ZZZ'];
 
 /** Error de configuración con un mensaje que sí se puede mostrar al usuario. */
 class FEConfiguracionException extends Exception {}

@@ -2,7 +2,7 @@
 session_start();
 // Seguridad: sesión activa (o "Recordarme") + permiso de la pantalla
 require_once 'config/auth.php';
-protegerPagina(['financiero.facturar', 'financiero.historial']);
+protegerPagina(['financiero.facturar', 'financiero.historial', 'particular.admision']);
 if (!isset($_SESSION['id']) || !isset($_SESSION['clinica'])) { header("Location: login.php"); exit(); }
 
 require_once 'config/db.php';

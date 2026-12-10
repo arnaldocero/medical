@@ -99,6 +99,7 @@ include 'layout/sidebar.php';
                             <select id="metodo_pago" class="form-control">
                                 <option value="EFECTIVO">Efectivo</option>
                                 <option value="TARJETA">Tarjeta Débito / Crédito</option>
+                                <option value="TRANSFERENCIA">Transferencia / Nequi / Daviplata</option>
                                 <option value="CREDITO_EPS">Garantía / Crédito EPS</option>
                             </select>
                         </div>

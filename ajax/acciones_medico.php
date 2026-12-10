@@ -21,7 +21,11 @@ try {
         $hoy = date('Y-m-d');
 
         $stmt = $pdo->prepare("
-            SELECT cm.id, cm.hora_inicio, p.nombre AS paciente, cm.estado, con.nombre_consultorio
+            SELECT cm.id, cm.hora_inicio, p.nombre AS paciente, cm.estado, con.nombre_consultorio,
+                   -- Particular sin pagar: sin factura vigente y sin contrato con su EPS (al particular se le cobra antes de atenderlo)
+                   (NOT EXISTS (SELECT 1 FROM factura_detalles fdx INNER JOIN facturas fx ON fx.id = fdx.factura_id WHERE fdx.cita_id = cm.id AND fx.estado <> 'ANULADA')
+                    AND NOT EXISTS (SELECT 1 FROM pacientes_datos pdx INNER JOIN contratos ctx ON ctx.eps_id = pdx.eps_id AND ctx.estado = 1 AND CURDATE() BETWEEN ctx.fecha_inicio AND ctx.fecha_fin
+                                    WHERE pdx.usuario_id = cm.paciente_id)) AS particular_sin_pagar
             FROM citas_medicas cm
             INNER JOIN usuarios_clinicas p ON cm.paciente_id = p.id
             INNER JOIN consultorios con ON cm.consultorio_id = con.id

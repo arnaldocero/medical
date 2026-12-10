@@ -147,6 +147,16 @@ if ($nombreUsuario === '') {
         </li>
         <?php endif; ?>
 
+        <!-- CATEGORÍA: PARTICULAR (primero se cobra, después se atiende) -->
+        <?php if (tienePermiso('particular.admision')): ?>
+        <li class="nav-item">
+          <a href="particular.php" class="nav-link">
+            <i class="nav-icon fas fa-cash-register text-success"></i>
+            <p>Particular</p>
+          </a>
+        </li>
+        <?php endif; ?>
+
         <!-- CATEGORÍA: ATENCIÓN MÉDICA -->
         <?php if (tienePermiso('citas.agendar') || tienePermiso('citas.express') || tienePermiso('citas.estados') || tienePermiso('sala.espera') || tienePermiso('medico.panel') || tienePermiso('agenda.oferta') || tienePermiso('servicios.cups') || tienePermiso('diagnosticos.cie10') || tienePermiso('formatos.administrar')): ?>
         <li class="nav-item has-treeview"> 
