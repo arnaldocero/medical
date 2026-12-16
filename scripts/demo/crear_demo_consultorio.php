@@ -127,13 +127,32 @@ $formato = insertar($pdo, 'formatos_historia', ['clinica_id' => $clinica, 'nombr
     'secciones' => '["signos_vitales","examen_fisico","plan_formula","anexos"]', 'es_predeterminado' => 1, 'estado' => 1, 'created_at' => date('Y-m-d H:i:s')]);
 insertar($pdo, 'formato_campos', ['formato_id' => $formato, 'etiqueta' => 'ANTECEDENTES FAMILIARES', 'tipo' => 'parrafo', 'opciones' => null, 'obligatorio' => 0, 'orden' => 0, 'estado' => 1]);
 insertar($pdo, 'formato_medicos', ['formato_id' => $formato, 'usuario_id' => $medico]);
-paso('Consultorio San Rafael: solo particular, farmacia e inventario apagados; médico con agenda de lunes a sábado');
+// Odontóloga con su consultorio, agenda y formato con odontograma
+$consultorioOdonto = insertar($pdo, 'consultorios', ['clinica_id' => $clinica, 'centro_id' => $sede, 'nombre_consultorio' => 'CONSULTORIO 306 ODONTOLOGÍA', 'tipo' => 'Especializado', 'estado' => 1]);
+$espOdonto = insertar($pdo, 'especialidades', ['clinica_id' => $clinica, 'nombre' => 'ODONTOLOGÍA', 'descripcion' => 'ODONTOLOGÍA GENERAL', 'estado' => 1]);
+$odonto = $usuario('DRA. SOFÍA HERRERA', 'demo.odontologa', 12);
+insertar($pdo, 'datos_medicos', ['usuario_id' => $odonto, 'tipo_documento' => 'CC', 'numero_documento' => '32200300', 'licencia_medica' => 'RO-08-5678',
+    'especialidad' => (string) $espOdonto, 'universidad_egreso' => 'UNIVERSIDAD DEMO', 'anos_experiencia' => 8, 'estado_medico' => 1]);
+insertar($pdo, 'medico_especialidad', ['usuario_id' => $odonto, 'especialidad_id' => $espOdonto]);
+foreach (['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'] as $d) {
+    foreach ([['08:00', '12:30'], ['14:00', '18:00']] as [$ini, $fin]) {
+        insertar($pdo, 'disponibilidad_medica', ['clinica_id' => $clinica, 'usuario_id' => $odonto, 'especialidad_id' => $espOdonto, 'centro_id' => $sede, 'consultorio_id' => $consultorioOdonto,
+            'dia_semana' => $d, 'hora_inicio' => $ini, 'hora_fin' => $fin, 'duracion_cita' => 30, 'estado' => 1]);
+    }
+}
+$formatoOdonto = insertar($pdo, 'formatos_historia', ['clinica_id' => $clinica, 'nombre' => 'Historia Clínica de Odontología', 'descripcion' => 'Consulta odontológica con odontograma',
+    'secciones' => '["signos_vitales","examen_fisico","plan_formula","anexos","odontograma"]', 'es_predeterminado' => 0, 'estado' => 1, 'created_at' => date('Y-m-d H:i:s')]);
+insertar($pdo, 'formato_campos', ['formato_id' => $formatoOdonto, 'etiqueta' => 'HIGIENE ORAL', 'tipo' => 'lista', 'opciones' => "BUENA\nREGULAR\nMALA", 'obligatorio' => 1, 'orden' => 0, 'estado' => 1]);
+insertar($pdo, 'formato_medicos', ['formato_id' => $formatoOdonto, 'usuario_id' => $odonto]);
+paso('Consultorio San Rafael: solo particular, farmacia e inventario apagados; médico (lunes a sábado) y odontóloga (lunes a viernes) con agenda');
 
 // 3. Servicios con precio particular, resolución DIAN y factura electrónica simulada
 $servicio = [];
 foreach ([['890201', 'CONSULTA DE PRIMERA VEZ POR MEDICINA GENERAL', 'consulta', '328', null, 80000],
           ['890301', 'CONSULTA DE CONTROL O DE SEGUIMIENTO POR MEDICINA GENERAL', 'consulta', '328', null, 60000],
           ['895100', 'ELECTROCARDIOGRAMA DE RITMO O DE SUPERFICIE SOD', 'procedimiento', '328', null, 45000],
+          ['890203', 'CONSULTA DE PRIMERA VEZ POR ODONTOLOGÍA GENERAL', 'consulta', '334', null, 70000],
+          ['997310', 'CONTROL DE PLACA DENTAL', 'procedimiento', '334', null, 40000],
           ['INS-0001', 'KIT DE CURACIÓN BÁSICO', 'otro', null, '01', 15000]] as [$cups, $nombre, $tipo, $codServ, $tipoOs, $precio]) {
     $servicio[$cups] = insertar($pdo, 'servicios', ['clinica_id' => $clinica, 'codigo_cups' => $cups, 'nombre_servicio' => $nombre, 'tipo_rips' => $tipo, 'grupo_servicios' => '01',
         'cod_servicio' => $codServ, 'modalidad' => '01', 'via_ingreso' => '01', 'tipo_os' => $tipoOs, 'precio_base' => $precio, 'estado' => 1]);
@@ -148,7 +167,7 @@ foreach ([['ACETAMINOFÉN', 'TABLETA 500 MG'], ['LOSARTÁN', 'TABLETA 50 MG'], [
     insertar($pdo, 'medicamentos', ['clinica_id' => $clinica, 'centro_id' => $sede, 'nombre_generico' => $gen, 'nombre_comercial' => null, 'presentacion' => $pres,
         'stock_actual' => 0, 'stock_minimo' => 0, 'estado' => 'activo']);
 }
-paso('4 servicios con precio particular, resolución DIAN de prueba y factura electrónica SIMULADA');
+paso('6 servicios con precio particular (medicina y odontología), resolución DIAN de prueba y factura electrónica SIMULADA');
 
 // 4. Pacientes particulares (ficticios)
 $paciente = [];
@@ -171,20 +190,28 @@ require_once $raiz . '/config/sede.php';
 require_once $raiz . '/config/auditoria.php';
 require_once $raiz . '/config/facturacion.php';
 require_once $raiz . '/config/facturacion_electronica.php';
-$cita = function (int $p, string $fecha, string $hora, string $cups, string $estado, string $motivo) use ($pdo, $clinica, $sede, $consultorio, $medico, $servicio) {
-    return insertar($pdo, 'citas_medicas', ['clinica_id' => $clinica, 'paciente_id' => $p, 'medico_id' => $medico, 'centro_id' => $sede, 'consultorio_id' => $consultorio,
+$esOdontologia = fn(string $cups) => in_array($cups, ['890203', '997310'], true);
+$cita = function (int $p, string $fecha, string $hora, string $cups, string $estado, string $motivo) use ($pdo, $clinica, $sede, $consultorio, $medico, $servicio, $odonto, $consultorioOdonto, $esOdontologia) {
+    $odo = $esOdontologia($cups);
+    return insertar($pdo, 'citas_medicas', ['clinica_id' => $clinica, 'paciente_id' => $p, 'medico_id' => $odo ? $odonto : $medico, 'centro_id' => $sede, 'consultorio_id' => $odo ? $consultorioOdonto : $consultorio,
         'servicio_id' => $servicio[$cups], 'fecha_cita' => $fecha, 'hora_inicio' => $hora, 'hora_fin' => date('H:i', strtotime($hora) + 1800), 'motivo_consulta' => $motivo,
         'valor_cita' => 0, 'estado' => $estado]);
 };
 foreach ([[0, 5, '09:00', ['890201', '895100'], 'PALPITACIONES OCASIONALES', 'R002', 'EFECTIVO'], [1, 4, '10:30', ['890301'], 'CONTROL DE HIPERTENSIÓN', 'I10X', 'TARJETA'],
           [2, 3, '15:00', ['890201'], 'DOLOR DE GARGANTA Y FIEBRE', 'J029', 'TRANSFERENCIA'], [3, 2, '08:30', ['890201', 'INS-0001'], 'HERIDA EN MANO IZQUIERDA', 'S610', 'EFECTIVO'],
-          [6, 1, '11:00', ['890301'], 'CONTROL DE DIABETES', 'E119', 'EFECTIVO']] as [$k, $habiles, $hora, $cups, $motivo, $dxP, $metodo]) {
+          [6, 1, '11:00', ['890301'], 'CONTROL DE DIABETES', 'E119', 'EFECTIVO'], [5, 3, '09:30', ['890203', '997310'], 'DOLOR EN MOLAR INFERIOR', 'K021', 'TARJETA']] as [$k, $habiles, $hora, $cups, $motivo, $dxP, $metodo]) {
     $fecha = $antes($habiles);
     $c = $cita($paciente[$k]['id'], $fecha, $hora, $cups[0], 'Atendida', $motivo);
-    insertar($pdo, 'historias_clinicas', ['cita_id' => $c, 'paciente_id' => $paciente[$k]['id'], 'medico_id' => $medico, 'formato_id' => $formato, 'motivo_consulta' => $motivo,
+    $odo = $esOdontologia($cups[0]);
+    $h = insertar($pdo, 'historias_clinicas', ['cita_id' => $c, 'paciente_id' => $paciente[$k]['id'], 'medico_id' => $odo ? $odonto : $medico, 'formato_id' => $odo ? $formatoOdonto : $formato, 'motivo_consulta' => $motivo,
         'enfermedad_actual' => $motivo, 'presion_arterial' => '125/80', 'frecuencia_cardiaca' => '76', 'temperatura' => '36.7', 'saturacion_oxigeno' => '98', 'peso' => 70, 'estatura' => 1.70,
         'imc' => 24.22, 'examen_physical' => 'SIN HALLAZGOS DE ALARMA', 'diagnostico_id' => dx($pdo, $dxP), 'finalidad' => '15', 'causa_atencion' => $dxP === 'S610' ? '26' : '38',
         'tipo_diagnostico' => '02', 'incapacidad' => 'NO', 'tratamiento' => 'MANEJO AMBULATORIO', 'fecha_registro' => "$fecha $hora:00"]);
+    if ($odo) {   // odontograma de la atención odontológica anterior
+        foreach ([[36, 'oclusal', 'Caries'], [46, 'oclusal', 'Restaurado'], [18, 'vestibular', 'Ausente']] as [$diente, $cara, $estado]) {
+            insertar($pdo, 'historias_odontogramas', ['historia_clinica_id' => $h, 'numero_diente' => $diente, 'cara_diente' => $cara, 'estado_diente' => $estado, 'observaciones' => null]);
+        }
+    }
     $pdo->beginTransaction();
     $f = emitirFactura($pdo, $clinica, $sede, ['paciente_id' => $paciente[$k]['id'], 'dian_resolucion_id' => $resolucion, 'contrato_id' => null, 'metodo_pago' => $metodo,
         'concepto_recaudo' => '05', 'valor_recaudo' => 0, 'detalles' => array_map(fn($s) => ['servicio_id' => $servicio[$s], 'cantidad' => 1, 'cita_id' => $c], $cups)]);
@@ -196,14 +223,16 @@ foreach ([[0, 5, '09:00', ['890201', '895100'], 'PALPITACIONES OCASIONALES', 'R0
         echo "    ! Factura electrónica {$f['numero']}: {$r['mensaje']}\n";
     }
 }
-paso('5 atenciones anteriores cobradas (efectivo, tarjeta y transferencia) con factura electrónica y RIPS listos');
+paso('6 atenciones anteriores (una odontológica con odontograma) cobradas (efectivo, tarjeta y transferencia) con factura electrónica y RIPS listos');
 
 // 6. Agenda del día de la demostración: todos por pagar (se cobran antes de atenderlos)
 $cita($paciente[4]['id'], $fechaDemo, '10:00', '890201', 'Asignada', 'TOS Y CONGESTIÓN NASAL');
 $cita($paciente[1]['id'], $fechaDemo, '10:30', '890301', 'Asignada', 'CONTROL DE PRESIÓN ARTERIAL');
 $cita($paciente[2]['id'], $fechaDemo, '11:00', '890201', 'Asignada', 'DOLOR ABDOMINAL');
 $cita($paciente[0]['id'], $fechaDemo, '11:30', '890301', 'Asignada', 'LECTURA DE ELECTROCARDIOGRAMA');
-paso("Agenda del $fechaDemo: 10:00, 10:30, 11:00 y 11:30 a. m. (por pagar); horas libres para agendar en vivo");
+$cita($paciente[3]['id'], $fechaDemo, '10:30', '890203', 'Asignada', 'SENSIBILIDAD DENTAL Y REVISIÓN');   // odontóloga
+$cita($paciente[5]['id'], $fechaDemo, '11:00', '997310', 'Asignada', 'CONTROL DE PLACA (SEGUIMIENTO)');   // odontóloga
+paso("Agenda del $fechaDemo: médico 10:00, 10:30, 11:00 y 11:30; odontóloga 10:30 y 11:00 (todas por pagar); horas libres para agendar en vivo");
 
 $pdo->exec("TRUNCATE TABLE login_intentos");
-echo "\nListo. Usuarios (contraseña Demo2026*): demo.recepcion (asistente), demo.medico (médico), demo.admin (dueño)\n";
+echo "\nListo. Usuarios (contraseña Demo2026*): demo.recepcion (asistente), demo.medico (médico), demo.odontologa (odontóloga), demo.admin (dueño)\n";
