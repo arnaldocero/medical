@@ -99,3 +99,21 @@ function permisoBloqueadoPorClinica(string $permiso): bool
     }
     return false;
 }
+
+/**
+ * Servicios activos de la clínica para agendar una cita, una fila por servicio, con su valor de referencia:
+ * en modo particular, el precio particular; si no, la tarifa del manual activo y, sin manual, el precio particular.
+ * (Antes solo salían los servicios con tarifa en un manual, y un consultorio particular no tiene manuales.)
+ * El valor definitivo lo fija la factura.
+ */
+function serviciosParaCita(PDO $pdo, int $clinicaId): array
+{
+    $valor = modoFacturacion() === 'particular'
+        ? 's.precio_base'
+        : 'COALESCE((SELECT mt.valor FROM manual_tarifas mt JOIN manuales m ON m.id = mt.manual_id
+                     WHERE mt.servicio_id = s.id AND m.estado = 1 ORDER BY m.id DESC LIMIT 1), s.precio_base)';
+    $stmt = $pdo->prepare("SELECT s.id, s.codigo_cups, s.nombre_servicio, $valor AS valor
+                           FROM servicios s WHERE s.clinica_id = ? AND s.estado = 1 ORDER BY s.nombre_servicio");
+    $stmt->execute([$clinicaId]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}

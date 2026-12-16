@@ -30,15 +30,7 @@ try {
             $centros = $stmtCentros->fetchAll(PDO::FETCH_ASSOC);
 
             // Servicios
-            $sqlServicios = "SELECT s.id, s.codigo_cups, s.nombre_servicio, mt.valor
-                             FROM servicios s
-                             INNER JOIN manual_tarifas mt ON s.id = mt.servicio_id
-                             INNER JOIN manuales m ON mt.manual_id = m.id
-                             WHERE s.clinica_id = :clinica_id AND s.estado = 1 AND m.estado = 1
-                             ORDER BY s.nombre_servicio ASC";
-            $stmtServ = $pdo->prepare($sqlServicios);
-            $stmtServ->execute([':clinica_id' => $clinica_id]);
-            $servicios = $stmtServ->fetchAll(PDO::FETCH_ASSOC);
+            $servicios = serviciosParaCita($pdo, $clinica_id);
 
             echo json_encode([
                 'status'            => 'success',
