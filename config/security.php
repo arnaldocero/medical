@@ -11,6 +11,7 @@ require_once __DIR__ . '/sede.php';
 
 // Protección CSRF para peticiones POST
 require_once __DIR__ . '/csrf.php';
+require_once __DIR__ . '/clinica.php';
 
 // Auditoría de cambios (función auditar())
 require_once __DIR__ . '/auditoria.php';
@@ -62,6 +63,11 @@ function tienePermiso($permisoSlug) {
         return false;
     }
     
+    // Un módulo apagado para la clínica (configuración del proveedor) no existe para nadie, ni para el Admin
+    if (permisoBloqueadoPorClinica($permisoSlug)) {
+        return false;
+    }
+
     // El administrador tiene pase libre a todo el sistema
     if (isset($_SESSION['rol']) && intval($_SESSION['rol']) === 1) {
         return true;
@@ -90,6 +96,11 @@ function requerirPermiso($permisoSlug) {
  * Responde 401 en JSON y detiene la ejecución si la sesión no es válida.
  */
 function requerirSesionAJAX() {
+    if (isset($_SESSION['clinica_cfg']) && empty($_SESSION['clinica_cfg']['habilitada'])) {
+        header('Content-Type: application/json', true, 401);
+        echo json_encode(['status' => 'error', 'message' => 'El acceso de su clínica está suspendido. Comuníquese con su proveedor del sistema.']);
+        exit();
+    }
     if (!isset($_SESSION['id'], $_SESSION['clinica'])) {
         header('Content-Type: application/json', true, 401);
         echo json_encode([

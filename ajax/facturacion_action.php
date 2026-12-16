@@ -22,6 +22,10 @@ try {
     // --- ACCIÓN 1: DETECTAR CONTRATO Y MANUAL DEL PACIENTE ---
     if ($action === 'obtener_cobertura_paciente') {
         $paciente_id = intval($_POST['paciente_id'] ?? 0);
+        if (modoFacturacion() === 'particular') {   // clínica que solo factura particular
+            echo json_encode(["status" => "particular", "message" => "La clínica factura solo como particular."]);
+            exit();
+        }
         
         // Buscamos el paciente, su EPS cruzando de manera segura mediante la tabla relacional pacientes_datos
         $query = "SELECT c.id AS contrato_id, c.numero_contrato, m.id AS manual_id, m.nombre_manual, e.nombre AS nombre_eps
@@ -105,6 +109,15 @@ try {
 
         if ($paciente_id === 0 || empty($detalles)) {
             echo json_encode(["status" => "warning", "message" => "Datos de facturación incompletos (Falta paciente o servicios)."]);
+            exit();
+        }
+        // Modo de facturación de la clínica (configuración del proveedor del software)
+        if (modoFacturacion() === 'particular' && $contrato_id) {
+            echo json_encode(["status" => "warning", "message" => "La clínica factura solo como particular: no se aplican contratos de EPS."]);
+            exit();
+        }
+        if (modoFacturacion() === 'eps' && !$contrato_id) {
+            echo json_encode(["status" => "warning", "message" => "La clínica factura solo a EPS: el paciente debe tener un contrato vigente con su EPS."]);
             exit();
         }
 

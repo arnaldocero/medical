@@ -1,0 +1,101 @@
+<?php
+/**
+ * Configuración por clínica (feature flags) y estado del contrato de la clínica con el proveedor del software.
+ *
+ * - Modo de facturación: particular, eps o mixto.
+ * - Módulos que se pueden apagar por clínica.
+ * Un módulo apagado anula sus permisos para TODOS los usuarios de la clínica (también el administrador):
+ * desaparece del menú y sus pantallas y llamadas AJAX responden "sin permiso". Así no hay que tocar
+ * cada pantalla y no se mezclan reglas de un cliente en el código de otro.
+ */
+
+/** Módulos que se pueden apagar y los permisos que controlan. */
+const CLINICA_MODULOS = [
+    'eps'                 => ['nombre' => 'EPS, contratos y manuales tarifarios', 'permisos' => ['financiero.eps', 'financiero.contratos', 'financiero.manuales']],
+    'particular'          => ['nombre' => 'Caja particular (cobrar antes de atender)', 'permisos' => ['particular.admision']],
+    'farmacia'            => ['nombre' => 'Farmacia (inventario, fórmulas y despacho)', 'permisos' => ['farmacia.medicamentos', 'farmacia.crear_formula', 'farmacia.despachar']],
+    'inventario'          => ['nombre' => 'Inventario de artículos', 'permisos' => ['inventario.articulos', 'inventario.movimientos']],
+    'rips'                => ['nombre' => 'RIPS en JSON', 'permisos' => ['financiero.rips']],
+    'factura_electronica' => ['nombre' => 'Factura electrónica DIAN', 'permisos' => ['financiero.facturacion_electronica']],
+];
+
+const CLINICA_MODOS_FACTURACION = [
+    'mixto'      => 'Particular y EPS',
+    'particular' => 'Solo particular',
+    'eps'        => 'Solo EPS',
+];
+
+/** Lee la configuración de la clínica y la guarda en la sesión (se refresca cada minuto). */
+function cargarConfiguracionClinica(PDO $pdo, $clinicaId): array
+{
+    $stmt = $pdo->prepare("SELECT nombre_clinica, estado, fecha_vencimiento, modo_facturacion, modulos_inactivos FROM clientes_clinicas WHERE id = ?");
+    $stmt->execute([intval($clinicaId)]);
+    $c = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+    $modo = isset(CLINICA_MODOS_FACTURACION[$c['modo_facturacion'] ?? '']) ? $c['modo_facturacion'] : 'mixto';
+    $inactivos = array_values(array_intersect(array_map('trim', explode(',', (string) ($c['modulos_inactivos'] ?? ''))), array_keys(CLINICA_MODULOS)));
+    // El modo de facturación apaga el módulo que no corresponde
+    if ($modo === 'particular') {
+        $inactivos[] = 'eps';
+    } elseif ($modo === 'eps') {
+        $inactivos[] = 'particular';
+    }
+    $cfg = [
+        'clinica'   => intval($clinicaId),
+        'nombre'    => $c['nombre_clinica'] ?? '',
+        'habilitada'=> clinicaHabilitada($c),
+        'modo'      => $modo,
+        'inactivos' => array_values(array_unique($inactivos)),
+        'leida'     => time(),
+    ];
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        $_SESSION['clinica_cfg'] = $cfg;
+    }
+    return $cfg;
+}
+
+/** La clínica puede usar el sistema: activa y con su suscripción vigente. */
+function clinicaHabilitada(array $fila): bool
+{
+    if ((int) ($fila['estado'] ?? 0) !== 1) {
+        return false;
+    }
+    return empty($fila['fecha_vencimiento']) || $fila['fecha_vencimiento'] >= date('Y-m-d');
+}
+
+/** Refresca la configuración en sesión si tiene más de 60 segundos (o es de otra clínica). */
+function refrescarConfiguracionClinica(PDO $pdo): void
+{
+    if (session_status() !== PHP_SESSION_ACTIVE || empty($_SESSION['clinica'])) {
+        return;
+    }
+    $cfg = $_SESSION['clinica_cfg'] ?? null;
+    if (!$cfg || ($cfg['clinica'] ?? 0) !== intval($_SESSION['clinica']) || time() - ($cfg['leida'] ?? 0) > 60) {
+        cargarConfiguracionClinica($pdo, $_SESSION['clinica']);
+    }
+}
+
+function configuracionClinica(): array
+{
+    return $_SESSION['clinica_cfg'] ?? ['modo' => 'mixto', 'inactivos' => [], 'nombre' => '', 'habilitada' => true];
+}
+
+function modoFacturacion(): string
+{
+    return configuracionClinica()['modo'] ?? 'mixto';
+}
+
+function moduloActivo(string $modulo): bool
+{
+    return !in_array($modulo, configuracionClinica()['inactivos'] ?? [], true);
+}
+
+/** El permiso pertenece a un módulo apagado para la clínica de la sesión. */
+function permisoBloqueadoPorClinica(string $permiso): bool
+{
+    foreach (configuracionClinica()['inactivos'] ?? [] as $modulo) {
+        if (in_array($permiso, CLINICA_MODULOS[$modulo]['permisos'] ?? [], true)) {
+            return true;
+        }
+    }
+    return false;
+}

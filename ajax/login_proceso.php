@@ -49,6 +49,13 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     }
 
     if ($usuario && password_verify($password, $usuario['password'])) {
+        // La clínica debe estar activa y con su suscripción vigente
+        $stmtClinica = $pdo->prepare("SELECT estado, fecha_vencimiento FROM clientes_clinicas WHERE id = ?");
+        $stmtClinica->execute([$usuario['clinica_id']]);
+        if (!clinicaHabilitada($stmtClinica->fetch(PDO::FETCH_ASSOC) ?: [])) {
+            echo json_encode(['status' => 'error', 'message' => 'El acceso de su clínica está suspendido. Comuníquese con su proveedor del sistema.']);
+            exit();
+        }
         limpiarFallosCuenta($pdo, $usuario['id']);
         registrarIntentoLogin($pdo, $usuario['id'], $userOrEmail, true);
 

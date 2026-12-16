@@ -267,10 +267,11 @@ try {
                             <label>Teléfono Contacto *</label>
                             <input type="text" name="telefono_contacto" class="form-control" required>
                         </div>
-                        <div class="col-md-4 mb-2">
-                            <label>EPS (Entidad de Salud) *</label>
-                            <select name="eps_id" class="form-control" required>
-                                <option value="">Seleccione una EPS...</option>
+                        <?php $modoFact = modoFacturacion(); ?>
+                        <div class="col-md-4 mb-2" <?= $modoFact === 'particular' ? 'hidden' : '' ?>>
+                            <label>EPS (Entidad de Salud)<?= $modoFact === 'eps' ? ' *' : '' ?></label>
+                            <select name="eps_id" class="form-control" <?= $modoFact === 'eps' ? 'required' : '' ?>>
+                                <option value=""><?= $modoFact === 'eps' ? 'Seleccione una EPS...' : 'Sin EPS (particular)' ?></option>
                                 <?php foreach($listaEps as $eps): ?>
                                     <option value="<?= $eps['id'] ?>"><?= htmlspecialchars($eps['nombre']) ?></option>
                                 <?php endforeach; ?>

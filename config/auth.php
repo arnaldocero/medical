@@ -43,6 +43,11 @@ function iniciarSesionUsuario($pdo, array $usuario) {
     $_SESSION['clinica'] = $usuario['clinica_id'];
 
     cargarPermisosUsuario($pdo, $usuario['rol_id']);
+    try {
+        cargarConfiguracionClinica($pdo, $usuario['clinica_id']);
+    } catch (PDOException $e) {
+        // Sin la migración 012: configuración por defecto (todo activo, facturación mixta)
+    }
 
     // La sede se elige después de iniciar sesión (o se asigna sola si solo tiene una)
     olvidarSede();
@@ -129,6 +134,19 @@ function protegerPagina($permisos = []) {
 
     if (!isset($_SESSION['id'], $_SESSION['clinica'])) {
         header("Location: login.php");
+        exit();
+    }
+
+    // Clínica suspendida o con la suscripción vencida: se cierra la sesión
+    try {
+        refrescarConfiguracionClinica($pdo);
+    } catch (PDOException $e) {
+        // Sin la migración 012 se sigue con la configuración por defecto
+    }
+    if (empty(configuracionClinica()['habilitada'])) {
+        $_SESSION = [];
+        session_destroy();
+        header("Location: login.php?suspendida=1");
         exit();
     }
 

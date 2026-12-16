@@ -1,4 +1,4 @@
--- Estructura completa de Medical Creations (migraciones 001 a 010 incluidas) para el ambiente de DEMOSTRACIÓN.
+-- Estructura completa de Medical Creations (migraciones 001 a 012 incluidas) para el ambiente de DEMOSTRACIÓN.
 -- Generado desde la base de pruebas; la carga scripts/demo/crear_demo.php. No contiene datos de personas.
 
 
@@ -201,6 +201,8 @@ CREATE TABLE `clientes_clinicas` (
   `telefono` varchar(20) DEFAULT NULL,
   `email_contacto` varchar(100) DEFAULT NULL,
   `plan_contratado` enum('Basico','Medio','Alto') DEFAULT 'Basico',
+  `modo_facturacion` varchar(10) NOT NULL DEFAULT 'mixto',
+  `modulos_inactivos` varchar(500) DEFAULT NULL,
   `fecha_activacion` date DEFAULT NULL,
   `fecha_vencimiento` date DEFAULT NULL,
   `estado` int(11) DEFAULT 1,

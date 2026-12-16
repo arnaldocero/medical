@@ -130,12 +130,12 @@ switch ($action) {
                 $genero = !empty($_POST['genero']) ? $_POST['genero'] : null;
                 $tipo_sangre = !empty($_POST['tipo_sangre']) ? $_POST['tipo_sangre'] : null;
                 $telefono = trim($_POST['telefono_contacto'] ?? '');
-                $eps_id = intval($_POST['eps_id'] ?? 0);
+                $eps_id = intval($_POST['eps_id'] ?? 0) ?: null;   // en modo particular el paciente puede no tener EPS
                 $direccion = trim($_POST['direccion'] ?? '');
                 $contacto_emergencia_nombre = !empty($_POST['contacto_emergencia_nombre']) ? trim($_POST['contacto_emergencia_nombre']) : null;
                 $contacto_emergencia_telefono = !empty($_POST['contacto_emergencia_telefono']) ? trim($_POST['contacto_emergencia_telefono']) : null;
 
-                if (empty($nombre) || empty($email) || empty($usuario) || empty($password) || empty($documento) || empty($eps_id)) {
+                if (empty($nombre) || empty($email) || empty($usuario) || empty($password) || empty($documento) || (modoFacturacion() === 'eps' && empty($eps_id))) {
                     $pdo->rollBack();
                     echo json_encode(['status' => 'warning', 'message' => 'Todos los campos con (*) son obligatorios.']);
                     exit();
@@ -252,7 +252,7 @@ switch ($action) {
                 $genero = !empty($_POST['genero']) ? $_POST['genero'] : null;
                 $tipo_sangre = !empty($_POST['tipo_sangre']) ? $_POST['tipo_sangre'] : null;
                 $telefono = trim($_POST['telefono_contacto'] ?? '');
-                $eps_id = intval($_POST['eps_id'] ?? 0);
+                $eps_id = intval($_POST['eps_id'] ?? 0) ?: null;   // en modo particular el paciente puede no tener EPS
                 $direccion = trim($_POST['direccion'] ?? '');
                 $contacto_emergencia_nombre = !empty($_POST['contacto_emergencia_nombre']) ? trim($_POST['contacto_emergencia_nombre']) : null;
                 $contacto_emergencia_telefono = !empty($_POST['contacto_emergencia_telefono']) ? trim($_POST['contacto_emergencia_telefono']) : null;

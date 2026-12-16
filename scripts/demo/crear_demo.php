@@ -30,8 +30,7 @@ $baseDatos = (string) env('DB_NAME', '');
 if (!preg_match('/_demo$/', $baseDatos)) {
     exit("ABORTADO: la base configurada en .env ('$baseDatos') no termina en _demo. Este script solo trabaja sobre la base de demostración.\n");
 }
-$pdo = new PDO('mysql:host=' . env('DB_HOST') . ';charset=utf8mb4', env('DB_USER'), env('DB_PASS', ''), [
-    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false]);
+$pdo = conexionBaseDatos(false, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false]);
 try {
     $pdo->exec("CREATE DATABASE IF NOT EXISTS `$baseDatos` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
 } catch (PDOException $e) {

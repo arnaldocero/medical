@@ -31,10 +31,9 @@ $pdo = (function () {
         PDO::ATTR_EMULATE_PREPARES   => false,
     ];
 
-    $dsn = "mysql:host=$host;dbname=$db;charset=$charset";
-
     try {
-        $conexion = new PDO($dsn, $user, $pass, $options);
+        // DB_PORT es opcional y admite varios puertos en orden (ver conexionBaseDatos en config/env.php)
+        $conexion = conexionBaseDatos(true, $options);
         // MySQL usa el mismo desfase horario que PHP (ej. -05:00), así NOW()/CURDATE() coinciden con date()
         $conexion->exec("SET time_zone = '" . (new DateTime())->format('P') . "'");
         return $conexion;
@@ -45,3 +44,11 @@ $pdo = (function () {
         exit('No se pudo conectar con la base de datos. Intente más tarde.');
     }
 })();
+
+// Configuración de la clínica (feature flags y suscripción): se refresca cada minuto en la sesión
+require_once __DIR__ . '/clinica.php';
+try {
+    refrescarConfiguracionClinica($pdo);
+} catch (PDOException $e) {
+    // Sin la migración 012 se usa la configuración por defecto
+}

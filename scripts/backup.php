@@ -63,8 +63,7 @@ if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
 // Conexión propia (no config/db.php): si la base no responde hay que ALERTAR y salir con error,
 // para que el fallo no pase desapercibido en el cron.
 try {
-    $pdo = new PDO('mysql:host=' . env('DB_HOST') . ';dbname=' . env('DB_NAME') . ';charset=' . env('DB_CHARSET', 'utf8mb4'),
-                   env('DB_USER'), env('DB_PASS', ''), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 30]);
+    $pdo = conexionBaseDatos(true, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 30]);
 } catch (PDOException $e) {
     alertarFallo($dir, 'No se pudo conectar con la base de datos: ' . $e->getMessage());
 }
@@ -159,7 +158,7 @@ function buscarMysqldump() {
 /** Exporta con mysqldump. La contraseña va en un archivo temporal (no en la línea de comandos). */
 function exportarConMysqldump($mysqldump, $destinoGz) {
     $cnf = tempnam(sys_get_temp_dir(), 'bkp');
-    file_put_contents($cnf, "[client]\nuser=\"" . addslashes(env('DB_USER')) . "\"\npassword=\"" . addslashes(env('DB_PASS', '')) . "\"\nhost=\"" . addslashes(env('DB_HOST')) . "\"\n");
+    file_put_contents($cnf, "[client]\nuser=\"" . addslashes(env('DB_USER')) . "\"\npassword=\"" . addslashes(env('DB_PASS', '')) . "\"\nhost=\"" . addslashes(env('DB_HOST')) . "\"\n" . (($GLOBALS['DB_PUERTO_ACTIVO'] ?? '') !== '' ? "port=" . intval($GLOBALS['DB_PUERTO_ACTIVO']) . "\n" : ''));
     @chmod($cnf, 0600);
     $tmpSql = $destinoGz . '.tmp.sql';
     $cmd = escapeshellarg($mysqldump) . ' --defaults-extra-file=' . escapeshellarg($cnf)

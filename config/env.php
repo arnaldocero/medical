@@ -53,6 +53,44 @@ if (!function_exists('cargarEnv')) {
         return $valor === false ? $porDefecto : $valor;
     }
 
+    /**
+     * DSN de conexión a MySQL/MariaDB para cada puerto de DB_PORT, en orden.
+     * DB_PORT es opcional; admite varios separados por coma (ej. "3307,3306") y se usa el primero que responda.
+     */
+    function dsnBaseDatos($conBase = true) {
+        $puertos = array_values(array_filter(array_map('trim', explode(',', (string) env('DB_PORT', ''))), 'strlen')) ?: [''];
+        return array_map(fn($p) => 'mysql:host=' . env('DB_HOST') . ($p !== '' ? ';port=' . intval($p) : '')
+            . ($conBase ? ';dbname=' . env('DB_NAME') : '') . ';charset=' . env('DB_CHARSET', 'utf8mb4'), $puertos);
+    }
+
+    /**
+     * Conexión PDO probando los puertos de DB_PORT en orden. El puerto que funcionó se recuerda en un archivo
+     * temporal y se prueba primero la próxima vez (en Windows un puerto cerrado tarda ~2 s en responder).
+     */
+    function conexionBaseDatos($conBase = true, array $opciones = []) {
+        $opciones += [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC];
+        $dsns = dsnBaseDatos($conBase);
+        $cache = sys_get_temp_dir() . '/medical_db_puerto_' . md5(dirname(__DIR__) . env('DB_NAME'));
+        $recordado = @file_get_contents($cache);
+        if ($recordado !== false && count($dsns) > 1) {
+            usort($dsns, fn($a, $b) => (strpos($b, $recordado) !== false) <=> (strpos($a, $recordado) !== false));
+        }
+        foreach ($dsns as $i => $dsn) {
+            try {
+                $pdo = new PDO($dsn, env('DB_USER'), env('DB_PASS', ''), $opciones);
+                $GLOBALS['DB_PUERTO_ACTIVO'] = preg_match('/;port=(\d+)/', $dsn, $m) ? $m[1] : '';
+                if (count($dsns) > 1 && $recordado !== ';port=' . $GLOBALS['DB_PUERTO_ACTIVO'] . ';') {
+                    @file_put_contents($cache, ';port=' . $GLOBALS['DB_PUERTO_ACTIVO'] . ';');
+                }
+                return $pdo;
+            } catch (PDOException $e) {
+                if ($i === count($dsns) - 1) {
+                    throw $e;
+                }
+            }
+        }
+    }
+
     // El .env vive en la raíz del proyecto (un nivel arriba de /config)
     cargarEnv(dirname(__DIR__) . '/.env');
 }
