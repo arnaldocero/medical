@@ -402,6 +402,25 @@ $(document).ready(function() {
     });
 
     // ==========================================
+    // 5b. ANTECEDENTES (config/antecedentes.php)
+    // ==========================================
+    // En los grupos de lista, el detalle aparece al marcar SÍ
+    $(document).on("change", "#tab-antecedentes input[type=radio]", function () {
+        const $item = $(this).closest(".ant-item");
+        const $det = $item.find("input.ant-detalle");
+        if (this.value === "SI") { $det.show(); } else if ($det.val().trim() === "") { $det.hide(); }
+    });
+    // "Resto en NO": marca NO en los ítems del grupo que no tienen respuesta
+    $(document).on("click", ".ant-todos-no", function () {
+        $(this).closest(".ant-grupo").find(".ant-item").each(function () {
+            if (!$(this).find("input[type=radio]:checked").length) {
+                const $no = $(this).find("input[value=NO]");
+                $no.prop("checked", true).closest("label").addClass("active");
+            }
+        });
+    });
+
+    // ==========================================
     // 6. ODONTOGRAMA (dibujo y convenciones en config/odontograma.php)
     // ==========================================
     if (window.ODONTOGRAMA && $('#od-editor').length) {

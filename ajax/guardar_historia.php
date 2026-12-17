@@ -80,6 +80,7 @@ if ($centro_cita === false || !puedeVerSede($centro_cita)) {
 // FORMATO DE HISTORIA: debe ser uno de los formatos disponibles para el médico
 require_once '../config/formatos.php';
 require_once '../config/odontograma.php';
+require_once '../config/antecedentes.php';
 $formato_id = intval($_POST['formato_id'] ?? 0);
 $idsPermitidos = array_map('intval', array_column(formatosDelMedico($pdo, $_SESSION['id'], $_SESSION['clinica']), 'id'));
 if (!in_array($formato_id, $idsPermitidos, true)) {
@@ -197,6 +198,9 @@ try {
     }
 
     // 3. PROCESAR Y GUARDAR EL ODONTOGRAMA CLÍNICO
+    // Antecedentes de la atención (config/antecedentes.php): solo los del catálogo
+    guardarAntecedentes($pdo, (int) $historia_clinica_id, (int) $paciente_id, filasAntecedentesDesdePost($_POST['antecedentes'] ?? []));
+
     // Solo dientes, caras y convenciones válidas (config/odontograma.php); la atención guarda el odontograma completo
     $filasOdonto = filasOdontogramaDesdeJson($odontograma_raw);
     if ($filasOdonto) {

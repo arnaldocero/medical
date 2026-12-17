@@ -8,6 +8,7 @@ session_start();
 require_once __DIR__ . '/../config/security.php';
 require_once __DIR__ . '/../config/roles.php';
 require_once __DIR__ . '/../config/odontograma.php';
+require_once __DIR__ . '/../config/antecedentes.php';
 requerirPermisoAJAX('pacientes.gestionar');
 
 if (!isset($_SESSION['id']) || !isset($_SESSION['clinica'])) {
@@ -412,6 +413,7 @@ switch ($action) {
                     $stmtO = $pdo->prepare("SELECT * FROM historias_odontogramas WHERE historia_clinica_id = ? ORDER BY numero_diente ASC");
                     $stmtO->execute([$hc_id]);
                     $odontograma = $stmtO->fetchAll(PDO::FETCH_ASSOC);
+                    $antecedentesHc = antecedentesDeHistoria($pdo, (int) $hc_id);
 
                     // Historia de visión
                     $stmtV = $pdo->prepare("SELECT * FROM historias_vision WHERE historia_clinica_id = ? LIMIT 1");
@@ -498,6 +500,17 @@ switch ($action) {
                                                 <?php endforeach; ?>
                                             </dl>
                                         </div>
+                                    </div>
+                                </div>
+                                <?php endif; ?>
+
+                                <?php if (!empty($antecedentesHc)): ?>
+                                <div class="col-12 mb-3">
+                                    <div class="card card-secondary card-inner shadow-sm">
+                                        <div class="card-header py-1">
+                                            <h6 class="m-0 font-weight-bold"><i class="fas fa-notes-medical"></i> Antecedentes</h6>
+                                        </div>
+                                        <div class="card-body p-2"><?= antecedentesSoloLecturaHtml($antecedentesHc) ?></div>
                                     </div>
                                 </div>
                                 <?php endif; ?>

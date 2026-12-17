@@ -1,4 +1,4 @@
--- Estructura completa de Medical Creations (migraciones 001 a 012 incluidas) para el ambiente de DEMOSTRACIÓN.
+-- Estructura completa de Medical Creations (migraciones 001 a 013 incluidas) para el ambiente de DEMOSTRACIÓN.
 -- Generado desde la base de pruebas; la carga scripts/demo/crear_demo.php. No contiene datos de personas.
 
 
@@ -572,6 +572,22 @@ CREATE TABLE `historia_campos_valores` (
   KEY `fk_hcv_campo` (`campo_id`),
   CONSTRAINT `fk_hcv_campo` FOREIGN KEY (`campo_id`) REFERENCES `formato_campos` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_hcv_historia` FOREIGN KEY (`historia_id`) REFERENCES `historias_clinicas` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `historias_antecedentes` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `historia_clinica_id` int(11) NOT NULL,
+  `paciente_id` int(11) NOT NULL,
+  `grupo` varchar(20) NOT NULL,
+  `item` varchar(30) NOT NULL,
+  `presente` char(2) DEFAULT NULL,
+  `detalle` varchar(1000) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_antecedentes_historia` (`historia_clinica_id`),
+  KEY `idx_antecedentes_paciente` (`paciente_id`,`grupo`,`item`),
+  CONSTRAINT `fk_antecedentes_historia` FOREIGN KEY (`historia_clinica_id`) REFERENCES `historias_clinicas` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;

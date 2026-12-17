@@ -207,6 +207,19 @@ foreach ([[0, 5, '09:00', ['890201', '895100'], 'PALPITACIONES OCASIONALES', 'R0
         'enfermedad_actual' => $motivo, 'presion_arterial' => '125/80', 'frecuencia_cardiaca' => '76', 'temperatura' => '36.7', 'saturacion_oxigeno' => '98', 'peso' => 70, 'estatura' => 1.70,
         'imc' => 24.22, 'examen_physical' => 'SIN HALLAZGOS DE ALARMA', 'diagnostico_id' => dx($pdo, $dxP), 'finalidad' => '15', 'causa_atencion' => $dxP === 'S610' ? '26' : '38',
         'tipo_diagnostico' => '02', 'incapacidad' => 'NO', 'tratamiento' => 'MANEJO AMBULATORIO', 'fecha_registro' => "$fecha $hora:00"]);
+    // Antecedentes de la atención (la próxima atención del paciente parte de ellos)
+    $ant = [['alergicos', 'general', 'NO', null], ['quirurgicos', 'general', 'NO', null], ['transfusionales', 'general', 'NO', null], ['patologicos', 'diabetes', 'NO', null], ['patologicos', 'hipertension', 'NO', null]];
+    if ($k === 1) {   // Jorge: hipertenso y alérgico a la penicilina
+        $ant = [['patologicos', 'hipertension', 'SI', 'HTA DIAGNOSTICADA EN 2015, CONTROLADA'], ['patologicos', 'diabetes', 'NO', null], ['alergicos', 'general', 'SI', 'PENICILINA (URTICARIA GENERALIZADA)'],
+                ['farmacologicos', 'general', 'SI', 'LOSARTÁN 50 MG CADA 12 HORAS'], ['quirurgicos', 'general', 'SI', 'COLECISTECTOMÍA 2010'], ['hospitalarios', 'general', 'SI', 'HOSPITALIZADO 2010 POR COLECISTITIS'],
+                ['familiares', 'hipertension', 'SI', 'PADRE Y HERMANO'], ['familiares', 'diabetes', 'NO', null]];
+    } elseif ($k === 6) {   // Rosa: diabética
+        $ant = [['patologicos', 'diabetes', 'SI', 'DIABETES TIPO 2 DESDE 2018'], ['patologicos', 'hipertension', 'NO', null], ['alergicos', 'general', 'NO', null],
+                ['farmacologicos', 'general', 'SI', 'METFORMINA 850 MG CON ALMUERZO Y CENA'], ['familiares', 'diabetes', 'SI', 'MADRE']];
+    }
+    foreach ($ant as [$grupo, $item, $presente, $detalle]) {
+        insertar($pdo, 'historias_antecedentes', ['historia_clinica_id' => $h, 'paciente_id' => $paciente[$k]['id'], 'grupo' => $grupo, 'item' => $item, 'presente' => $presente, 'detalle' => $detalle]);
+    }
     if ($odo) {   // odontograma de la atención odontológica anterior
         foreach ([[0, 'denticion', 'permanente'], [36, 'oclusal', 'caries'], [36, 'distal', 'caries'], [46, 'oclusal', 'obturado'], [18, 'diente', 'ausente'],
             [16, 'diente', 'endodoncia'], [16, 'oclusal', 'obturado'], [27, 'diente', 'corona'], [38, 'diente', 'extraccion_indicada'], [25, 'oclusal', 'caries_nc'], [14, 'oclusal', 'sellante']] as [$diente, $cara, $estado]) {
@@ -224,7 +237,7 @@ foreach ([[0, 5, '09:00', ['890201', '895100'], 'PALPITACIONES OCASIONALES', 'R0
         echo "    ! Factura electrónica {$f['numero']}: {$r['mensaje']}\n";
     }
 }
-paso('6 atenciones anteriores (una odontológica con odontograma) cobradas (efectivo, tarjeta y transferencia) con factura electrónica y RIPS listos');
+paso('6 atenciones anteriores (con antecedentes; una odontológica con odontograma) cobradas (efectivo, tarjeta y transferencia) con factura electrónica y RIPS listos');
 
 // 6. Agenda del día de la demostración: todos por pagar (se cobran antes de atenderlos)
 $cita($paciente[4]['id'], $fechaDemo, '10:00', '890201', 'Asignada', 'TOS Y CONGESTIÓN NASAL');
