@@ -117,3 +117,15 @@ function serviciosParaCita(PDO $pdo, int $clinicaId): array
     $stmt->execute([$clinicaId]);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
+
+/** Ruta relativa (desde la raíz) del logo de la clínica, o null si no ha subido uno. */
+function logoClinica(int $clinicaId): ?string
+{
+    foreach (['png', 'jpg'] as $ext) {
+        $ruta = "uploads/logos/clinica_$clinicaId.$ext";
+        if (is_file(__DIR__ . '/../' . $ruta)) {
+            return $ruta . '?v=' . filemtime(__DIR__ . '/../' . $ruta);
+        }
+    }
+    return null;
+}

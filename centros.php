@@ -9,6 +9,8 @@ include 'layout/header.php';
 include 'layout/nav.php'; 
 include 'layout/sidebar.php'; 
 require_once 'config/db.php';
+require_once 'config/clinica.php';
+$logo = logoClinica((int) $_SESSION['clinica']);
 
 // --- CORRECCIÓN AQUÍ: Filtrar por la clínica del usuario de la sesión ---
 $stmt = $pdo->prepare("SELECT * FROM centros_medicos WHERE clinica_id = ? ORDER BY id DESC");
@@ -31,6 +33,33 @@ $centros = $stmt->fetchAll();
     </section>
 
     <section class="content">
+        <div class="card card-outline card-info">
+            <div class="card-header"><h3 class="card-title"><i class="fas fa-image"></i> Logo de la clínica</h3></div>
+            <div class="card-body">
+                <div class="row align-items-center">
+                    <div class="col-md-4 text-center">
+                        <div id="logoVista" class="border rounded p-2 bg-white d-flex align-items-center justify-content-center" style="height:110px">
+                            <?php if ($logo): ?><img src="<?= htmlspecialchars($logo) ?>" alt="Logo" style="max-height:95px;max-width:100%">
+                            <?php else: ?><span class="text-muted small">Sin logo: los impresos muestran el nombre de la clínica</span><?php endif; ?>
+                        </div>
+                    </div>
+                    <div class="col-md-8">
+                        <p class="small text-muted mb-2">Sale en el encabezado de la historia clínica y de la factura. Imagen PNG o JPG de máximo 2 MB; se recomienda horizontal, de unos 600 × 200 px y con fondo blanco o transparente.</p>
+                        <div class="input-group">
+                            <div class="custom-file">
+                                <input type="file" class="custom-file-input" id="logoArchivo" accept="image/png,image/jpeg">
+                                <label class="custom-file-label" for="logoArchivo" data-browse="Buscar">Seleccione la imagen…</label>
+                            </div>
+                            <div class="input-group-append">
+                                <button class="btn btn-info" id="btnSubirLogo"><i class="fas fa-upload"></i> Subir logo</button>
+                                <button class="btn btn-outline-danger" id="btnQuitarLogo" <?= $logo ? '' : 'style="display:none"' ?>><i class="fas fa-trash"></i> Quitar</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <div class="card">
             <div class="card-body">
                 <table id="tablaCentros" class="table table-bordered table-striped">
@@ -166,6 +195,33 @@ $centros = $stmt->fetchAll();
 
 <script>
 $(function () {
+    // Logo de la clínica
+    $('#logoArchivo').on('change', function () {
+        $(this).next('.custom-file-label').text(this.files[0] ? this.files[0].name : 'Seleccione la imagen…');
+    });
+    function pintarLogo(r) {
+        $('#logoVista').html(r.logo ? $('<img>', { src: r.logo, alt: 'Logo', style: 'max-height:95px;max-width:100%' })
+            : '<span class="text-muted small">Sin logo: los impresos muestran el nombre de la clínica</span>');
+        $('#btnQuitarLogo').toggle(!!r.logo);
+    }
+    function enviarLogo(datos) {
+        $.ajax({ url: 'ajax/logo_clinica.php', type: 'POST', data: datos, processData: false, contentType: false, dataType: 'json' })
+            .done(function (r) {
+                if (r.status === 'success') { pintarLogo(r); $('#logoArchivo').val('').trigger('change'); }
+                Swal.fire(r.status === 'success' ? 'Listo' : 'Atención', r.message, r.status === 'success' ? 'success' : 'warning');
+            })
+            .fail(function () { Swal.fire('Error', 'No se pudo comunicar con el servidor.', 'error'); });
+    }
+    $('#btnSubirLogo').on('click', function () {
+        const archivo = $('#logoArchivo')[0].files[0];
+        if (!archivo) { Swal.fire('Atención', 'Seleccione la imagen del logo.', 'warning'); return; }
+        const fd = new FormData(); fd.append('action', 'subir'); fd.append('logo', archivo);
+        enviarLogo(fd);
+    });
+    $('#btnQuitarLogo').on('click', function () {
+        Swal.fire({ title: '¿Quitar el logo?', text: 'Los impresos mostrarán el nombre de la clínica.', icon: 'question', showCancelButton: true, confirmButtonText: 'Sí, quitar', cancelButtonText: 'Cancelar' })
+            .then(function (res) { if (res.isConfirmed) { const fd = new FormData(); fd.append('action', 'quitar'); enviarLogo(fd); } });
+    });
     $("#tablaCentros").DataTable({
         "responsive": true, 
         "autoWidth": false,

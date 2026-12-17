@@ -6,6 +6,7 @@ protegerPagina(['financiero.facturar', 'financiero.historial', 'particular.admis
 if (!isset($_SESSION['id']) || !isset($_SESSION['clinica'])) { header("Location: login.php"); exit(); }
 
 require_once 'config/db.php';
+require_once 'config/clinica.php';
 $factura_id = intval($_GET['id'] ?? 0);
 $clinica_id = intval($_SESSION['clinica']);
 
@@ -96,6 +97,7 @@ $feSimulada = $feAceptada && $fe['proveedor'] === 'simulado';
         <table class="header-table">
             <tr>
                 <td>
+                    <?php if ($logoFactura = logoClinica($clinica_id)): ?><img src="<?= htmlspecialchars($logoFactura) ?>" alt="Logo" style="max-height:60px;max-width:200px;margin-bottom:4px"><br><?php endif; ?>
                     <span class="title"><?= htmlspecialchars($factura['nombre_centro']) ?></span><br>
                     NIT <?= htmlspecialchars($factura['nit_sede']) ?><br>
                     <?= htmlspecialchars(trim($factura['dir_sede'] . ' ' . $factura['ciudad_sede'])) ?><?= $factura['tel_sede'] ? ' · Tel. ' . htmlspecialchars($factura['tel_sede']) : '' ?>

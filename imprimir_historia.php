@@ -14,6 +14,7 @@ require_once 'config/rips.php';
 require_once 'config/odontograma.php';
 require_once 'config/antecedentes.php';
 require_once 'config/auditoria.php';
+require_once 'config/clinica.php';
 
 $clinicaId = (int) $_SESSION['clinica'];
 $hcId = (int) ($_GET['hc'] ?? 0);
@@ -58,13 +59,7 @@ $municipio = function ($codigo) use ($pdo) {
     $r = $s->fetch(PDO::FETCH_NUM);
     return $r ? $r[0] . ($r[1] ? ' (' . $r[1] . ')' : '') : $codigo;
 };
-$logo = null;
-foreach (['png', 'jpg', 'jpeg'] as $ext) {
-    if (is_file(__DIR__ . "/uploads/logos/clinica_$clinicaId.$ext")) {
-        $logo = "uploads/logos/clinica_$clinicaId.$ext";
-        break;
-    }
-}
+$logo = logoClinica($clinicaId);
 $ahora = date('d/m/Y h:i a');
 $titulo = 'Historia Clínica - ' . $historias[0]['paciente_nombre'];
 ?>
