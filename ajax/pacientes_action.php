@@ -504,13 +504,25 @@ switch ($action) {
                                 </div>
                                 <?php endif; ?>
 
-                                <?php if (!empty($antecedentesHc)): ?>
+                                <?php if (antecedentesSoloLecturaHtml($antecedentesHc) !== ''): ?>
                                 <div class="col-12 mb-3">
                                     <div class="card card-secondary card-inner shadow-sm">
                                         <div class="card-header py-1">
                                             <h6 class="m-0 font-weight-bold"><i class="fas fa-notes-medical"></i> Antecedentes</h6>
                                         </div>
                                         <div class="card-body p-2"><?= antecedentesSoloLecturaHtml($antecedentesHc) ?></div>
+                                    </div>
+                                </div>
+                                <?php endif; ?>
+
+                                <?php $examenOdontoHtml = antecedentesSoloLecturaHtml($antecedentesHc, EXAMEN_ODONTOLOGICO_GRUPOS); ?>
+                                <?php if ($examenOdontoHtml !== ''): ?>
+                                <div class="col-12 mb-3">
+                                    <div class="card card-warning card-inner shadow-sm">
+                                        <div class="card-header py-1 text-dark">
+                                            <h6 class="m-0 font-weight-bold"><i class="fas fa-teeth-open"></i> Examen odontológico</h6>
+                                        </div>
+                                        <div class="card-body p-2"><?= $examenOdontoHtml ?></div>
                                     </div>
                                 </div>
                                 <?php endif; ?>

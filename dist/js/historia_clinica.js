@@ -405,7 +405,7 @@ $(document).ready(function() {
     // 5b. ANTECEDENTES (config/antecedentes.php)
     // ==========================================
     // En los grupos de lista, el detalle aparece al marcar SÍ
-    $(document).on("change", "#tab-antecedentes input[type=radio]", function () {
+    $(document).on("change", ".ant-item input[type=radio]", function () {
         const $item = $(this).closest(".ant-item");
         const $det = $item.find("input.ant-detalle");
         if (this.value === "SI") { $det.show(); } else if ($det.val().trim() === "") { $det.hide(); }

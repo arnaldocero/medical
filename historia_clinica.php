@@ -273,6 +273,11 @@ $campos_formato  = $formato['campos'];
                             <li class="nav-item">
                                 <a class="nav-link" id="antecedentes-tab" data-toggle="pill" href="#tab-antecedentes" role="tab"><i class="fas fa-notes-medical"></i> Antecedentes</a>
                             </li>
+                            <?php if ($es_odontologo): ?>
+                            <li class="nav-item">
+                                <a class="nav-link" id="examen-odonto-tab" data-toggle="pill" href="#tab-examen-odonto" role="tab"><i class="fas fa-teeth-open text-warning"></i> Examen odontológico</a>
+                            </li>
+                            <?php endif; ?>
                             <?php if ($ver_signos): ?>
                             <li class="nav-item">
                                 <a class="nav-link" id="signos-tab" data-toggle="pill" href="#tab-signos" role="tab"><i class="fas fa-heartbeat"></i> Signos Vitales</a>
@@ -333,47 +338,18 @@ $campos_formato  = $formato['campos'];
                                 <div class="alert alert-light border small py-2"><i class="fas fa-info-circle text-info mr-1"></i>
                                     Primera vez que se registran antecedentes de este paciente. Marque SÍ o NO en cada uno (lo que quede sin marcar no se guarda).</div>
                                 <?php endif; ?>
-                                <div class="row">
-                                <?php // Primero las dos listas (patológicos y familiares), luego los de texto
-                                foreach (array_merge(array_filter(ANTECEDENTES_GRUPOS, fn($x) => $x['tipo'] === 'lista'), array_filter(ANTECEDENTES_GRUPOS, fn($x) => $x['tipo'] === 'texto')) as $grupo => $g): ?>
-                                    <div class="<?= $g['tipo'] === 'lista' ? 'col-lg-6' : 'col-md-6 col-lg-4' ?> mb-3">
-                                        <div class="card card-outline card-secondary mb-0 h-100 ant-grupo" data-grupo="<?= $grupo ?>">
-                                            <div class="card-header py-1 px-2 d-flex align-items-center">
-                                                <strong class="small text-uppercase"><?= htmlspecialchars($g['nombre']) ?></strong>
-                                                <?php if ($g['tipo'] === 'lista'): ?>
-                                                <button type="button" class="btn btn-xs btn-outline-secondary ml-auto ant-todos-no" title="Marcar NO en los que estén vacíos">Resto en NO</button>
-                                                <?php endif; ?>
-                                            </div>
-                                            <div class="card-body p-2">
-                                                <?php if (!empty($g['ayuda'])): ?><div class="text-muted small mb-1"><?= htmlspecialchars($g['ayuda']) ?></div><?php endif; ?>
-                                                <?php foreach (itemsAntecedente($grupo) as $item => $nombre):
-                                                    $v = $antDatos[$grupo][$item] ?? ['presente' => null, 'detalle' => ''];
-                                                    $base = "antecedentes[$grupo][$item]"; ?>
-                                                <div class="ant-item mb-1">
-                                                    <div class="d-flex align-items-center" style="gap:6px">
-                                                        <?php if ($g['tipo'] === 'lista'): ?><span class="small flex-grow-1"><?= htmlspecialchars($nombre) ?></span><?php endif; ?>
-                                                        <div class="btn-group btn-group-toggle btn-group-sm" data-toggle="buttons">
-                                                            <?php foreach (['NO' => $g['tipo'] === 'lista' ? 'NO' : 'No refiere', 'SI' => $g['tipo'] === 'lista' ? 'SÍ' : 'Refiere'] as $val => $txt): ?>
-                                                            <label class="btn btn-outline-<?= $val === 'SI' ? 'danger' : 'secondary' ?><?= $v['presente'] === $val ? ' active' : '' ?>">
-                                                                <input type="radio" name="<?= $base ?>[presente]" value="<?= $val ?>" autocomplete="off"<?= $v['presente'] === $val ? ' checked' : '' ?>> <?= $txt ?>
-                                                            </label>
-                                                            <?php endforeach; ?>
-                                                        </div>
-                                                    </div>
-                                                    <?php if ($g['tipo'] === 'texto'): ?>
-                                                    <textarea class="form-control form-control-sm mt-1 ant-detalle" name="<?= $base ?>[detalle]" rows="2" maxlength="1000" placeholder="<?= htmlspecialchars($g['ayuda']) ?>"><?= htmlspecialchars($v['detalle']) ?></textarea>
-                                                    <?php else: ?>
-                                                    <input type="text" class="form-control form-control-sm mt-1 ant-detalle" name="<?= $base ?>[detalle]" maxlength="1000" value="<?= htmlspecialchars($v['detalle']) ?>"
-                                                           placeholder="<?= $grupo === 'familiares' ? 'Parentesco y detalle' : 'Detalle (tiempo de evolución, tratamiento…)' ?>"<?= $v['presente'] === 'SI' || $v['detalle'] !== '' ? '' : ' style="display:none"' ?>>
-                                                    <?php endif; ?>
-                                                </div>
-                                                <?php endforeach; ?>
-                                            </div>
-                                        </div>
-                                    </div>
-                                <?php endforeach; ?>
-                                </div>
+                                <?= formularioAntecedentesHtml(ANTECEDENTES_GRUPOS, $antDatos) ?>
                             </div>
+
+                            <?php if ($es_odontologo): $exPrevio = ultimosAntecedentes($pdo, (int) $datos['paciente_id'], EXAMEN_ODONTOLOGICO_GRUPOS); ?>
+                            <div class="tab-pane fade" id="tab-examen-odonto" role="tabpanel">
+                                <?php if ($exPrevio['fecha']): ?>
+                                <div class="alert alert-light border small py-2"><i class="fas fa-history text-info mr-1"></i>
+                                    Se cargó el examen de la atención odontológica del <strong><?= date('d/m/Y', strtotime($exPrevio['fecha'])) ?></strong>. Revíselo y actualícelo con lo encontrado hoy.</div>
+                                <?php endif; ?>
+                                <?= formularioAntecedentesHtml(EXAMEN_ODONTOLOGICO_GRUPOS, $exPrevio['datos']) ?>
+                            </div>
+                            <?php endif; ?>
 
                             <?php if ($ver_signos): ?>
                             <div class="tab-pane fade" id="tab-signos" role="tabpanel">

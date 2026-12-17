@@ -200,6 +200,10 @@ try {
     // 3. PROCESAR Y GUARDAR EL ODONTOGRAMA CLÍNICO
     // Antecedentes de la atención (config/antecedentes.php): solo los del catálogo
     guardarAntecedentes($pdo, (int) $historia_clinica_id, (int) $paciente_id, filasAntecedentesDesdePost($_POST['antecedentes'] ?? []));
+    // Examen odontológico: solo en las atenciones con odontograma
+    if (formatoTieneSeccion($formato, 'odontograma')) {
+        guardarAntecedentes($pdo, (int) $historia_clinica_id, (int) $paciente_id, filasAntecedentesDesdePost($_POST['antecedentes'] ?? [], EXAMEN_ODONTOLOGICO_GRUPOS));
+    }
 
     // Solo dientes, caras y convenciones válidas (config/odontograma.php); la atención guarda el odontograma completo
     $filasOdonto = filasOdontogramaDesdeJson($odontograma_raw);

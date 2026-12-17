@@ -221,6 +221,16 @@ foreach ([[0, 5, '09:00', ['890201', '895100'], 'PALPITACIONES OCASIONALES', 'R0
         insertar($pdo, 'historias_antecedentes', ['historia_clinica_id' => $h, 'paciente_id' => $paciente[$k]['id'], 'grupo' => $grupo, 'item' => $item, 'presente' => $presente, 'detalle' => $detalle]);
     }
     if ($odo) {   // odontograma de la atención odontológica anterior
+        // Examen odontológico de esa atención
+        foreach ([['estomatologico', 'encia', 'SI', 'ENCÍA INFLAMADA EN SECTOR POSTEROINFERIOR'], ['estomatologico', 'atm', 'NO', null], ['estomatologico', 'lengua', 'NO', null],
+                  ['oclusal', 'tipo_denticion', null, 'Permanente'], ['oclusal', 'clasificacion_angle', null, 'Clase I'], ['oclusal', 'perfil', null, 'Recto'], ['oclusal', 'mordida', null, 'Normal'],
+                  ['oclusal', 'edentulo', null, 'Parcial superior'], ['habitos', 'bruxismo', 'SI', 'NOCTURNO, REFIERE DOLOR MANDIBULAR AL DESPERTAR'], ['habitos', 'fumador', 'NO', null],
+                  ['higiene_oral', 'cepillado', 'SI', '2'], ['higiene_oral', 'seda_dental', 'NO', null], ['higiene_oral', 'crema_fluor', 'SI', null],
+                  ['higiene_oral', 'recomendaciones', null, 'USO DIARIO DE SEDA DENTAL Y CEPILLADO DESPUÉS DE CADA COMIDA'],
+                  ['pulpar', 'sensibilidad', 'SI', '36 AL FRÍO'], ['pulpar', 'endodoncia_previa', 'SI', '16'],
+                  ['periodontal', 'calculo', 'SI', 'SECTOR ANTEROINFERIOR'], ['periodontal', 'sangrado', 'SI', null], ['periodontal', 'movilidad', 'NO', null]] as [$grupo, $item, $presente, $detalle]) {
+            insertar($pdo, 'historias_antecedentes', ['historia_clinica_id' => $h, 'paciente_id' => $paciente[$k]['id'], 'grupo' => $grupo, 'item' => $item, 'presente' => $presente, 'detalle' => $detalle]);
+        }
         foreach ([[0, 'denticion', 'permanente'], [36, 'oclusal', 'caries'], [36, 'distal', 'caries'], [46, 'oclusal', 'obturado'], [18, 'diente', 'ausente'],
             [16, 'diente', 'endodoncia'], [16, 'oclusal', 'obturado'], [27, 'diente', 'corona'], [38, 'diente', 'extraccion_indicada'], [25, 'oclusal', 'caries_nc'], [14, 'oclusal', 'sellante']] as [$diente, $cara, $estado]) {
             insertar($pdo, 'historias_odontogramas', ['historia_clinica_id' => $h, 'numero_diente' => $diente, 'cara_diente' => $cara, 'estado_diente' => $estado, 'observaciones' => null]);
