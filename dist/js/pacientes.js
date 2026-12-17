@@ -191,6 +191,7 @@ $(document).ready(function () {
     // 6. Cargar Historial Clínico
     $('#tablaPacientes').on('click', '.btnHistorial', function () {
         const paciente_id = $(this).data('id');
+        $('#modalHistorialClinico').data('paciente', paciente_id);
         const nombre = $(this).data('nombre');$('#lblNombrePacienteHistorial').text(nombre);
         $('#contenedorHistorial').html('<div class="text-center my-4"><i class="fas fa-spinner fa-spin fa-2x text-indigo"></i><p class="mt-2">Cargando historial médico...</p></div>');
         $('#modalHistorialClinico').modal('show');
@@ -209,73 +210,13 @@ $(document).ready(function () {
         });
     });
 
-    // 7. Imprimir o Exportar PDF
+    // 7. Imprimir o guardar como PDF: historia clínica completa en formato institucional (imprimir_historia.php)
     $('#btnImprimirHistorial').on('click', function () {
-        const nombrePaciente = $('#lblNombrePacienteHistorial').text();
-        const contenidoHistorial = $('#contenedorHistorial').html();
-
-        if (!contenidoHistorial || contenidoHistorial.includes('alert-info') || contenidoHistorial.includes('fa-spinner')) {
+        const pacienteId = $('#modalHistorialClinico').data('paciente');
+        if (!pacienteId || !$('#contenedorHistorial .card').length) {
             Swal.fire('Atención', 'No hay registros clínicos para generar el documento.', 'warning');
             return;
         }
-
-        const popup = window.open('', '_blank', 'width=900,height=750');
-        popup.document.write(`
-            <!DOCTYPE html>
-            <html>
-            <head>
-                <title>Historia Clínica - ${nombrePaciente}</title>
-                <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/css/adminlte.min.css">
-                <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-                <style>
-                    body { background-color: #fff !important; color: #000 !important; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; padding: 25px; }
-                    .card { border: 1px solid #ddd !important; box-shadow: none !important; margin-bottom: 20px !important; page-break-inside: avoid; }
-                    .card-header { background-color: #f7f7f7 !important; border-bottom: 1px solid #ddd !important; }
-                    .text-indigo { color: #6610f2 !important; }
-                    .badge { border: 1px solid #000; color: #000 !important; background: transparent !important; }
-                    .badge-success { background-color: #28a745 !important; color: #fff !important; border: none; }
-                    .badge-danger { background-color: #dc3545 !important; color: #fff !important; border: none; }
-                    .blockquote-footer { color: #333 !important; background-color: #f8f9fa !important; border: 1px solid #e9ecef; }
-                    .card-teal { border-top: 3px solid #20c997 !important; }
-                    .text-teal { color: #20c997 !important; }
-                    .bg-teal { background-color: #20c997 !important; color: #fff !important; }
-                    .od-svg { max-width: 100% !important; }
-                    .ant-lectura td, .ant-lectura th { padding: 2px 6px !important; }
-                    .table-active, .table-active > th { background-color: #e9ecef !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-                    svg { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-                    @media print {
-                        .no-print { display: none !important; }
-                        body { padding: 0; }
-                    }
-                </style>
-            </head>
-            <body>
-                <div class="container-fluid">
-                    <div class="row mb-4">
-                        <div class="col-12 text-center">
-                            <h2 class="font-weight-bold">REPORTE CONSOLIDADO DE HISTORIA CLÍNICA</h2>
-                            <h4 class="text-secondary">Paciente: <strong>${nombrePaciente}</strong></h4>
-                            <p class="small text-muted">Generado el: ${new Date().toLocaleDateString()} a las ${new Date().toLocaleTimeString()}</p>
-                            <hr style="border-top: 2px solid #333;">
-                        </div>
-                    </div>
-                    <div class="row">
-                        <div class="col-12">${contenidoHistorial}</div>
-                    </div>
-                </div>
-                <script>
-                    window.onload = function() {
-                        // Convenciones del odontograma desplegadas en el impreso
-                        document.querySelectorAll("details").forEach(function (d) { d.open = true; });
-                        setTimeout(function() {
-                            window.print();
-                            window.close();
-                        }, 500);
-                    };
-                <\/script>
-            </body>
-            </html>
-        `);
-        popup.document.close();
+        window.open('imprimir_historia.php?paciente=' + encodeURIComponent(pacienteId), '_blank');
     });
 });

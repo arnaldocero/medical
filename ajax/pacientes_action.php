@@ -373,7 +373,7 @@ switch ($action) {
                 $sqlHC = "SELECT hc.*, 
                                  u.nombre AS nombre_medico, 
                                  d.codigo_cie, d.descripcion AS descripcion_cie,
-                                 fh.nombre AS nombre_formato
+                                 fh.nombre AS nombre_formato, fh.secciones
                           FROM historias_clinicas hc
                           LEFT JOIN formatos_historia fh ON fh.id = hc.formato_id
                           INNER JOIN pacientes_datos p ON hc.paciente_id = p.usuario_id
@@ -438,6 +438,7 @@ switch ($action) {
                             <div class="card-tools">
                                 <span class="badge badge-success py-1 px-2"><i class="fas fa-file-signature"></i> <?= htmlspecialchars($hc['nombre_formato'] ?? 'Historia clínica') ?></span>
                                 <span class="badge badge-secondary py-1 px-2">ID Atención: #<?= $hc_id ?></span>
+                                <a href="imprimir_historia.php?hc=<?= (int) $hc_id ?>" target="_blank" class="btn btn-xs btn-outline-secondary ml-1" title="Imprimir esta atención"><i class="fas fa-print"></i> Imprimir</a>
                             </div>
                         </div>
                         
@@ -541,7 +542,7 @@ switch ($action) {
                                 <div class="col-md-6 mb-3">
                                     <div class="card card-warning card-inner shadow-sm">
                                         <div class="card-header py-1 text-dark">
-                                            <h6 class="m-0 font-weight-bold"><i class="fas fa-notes-medical"></i> Hallazgos y Plan Odontológico</h6>
+                                            <h6 class="m-0 font-weight-bold"><i class="fas fa-notes-medical"></i> <?= in_array('odontograma', json_decode($hc['secciones'] ?? '[]', true) ?: [], true) ? 'Hallazgos y Plan Odontológico' : 'Análisis y Plan de Manejo' ?></h6>
                                         </div>
                                         <div class="card-body p-2 small"><?= nl2br(htmlspecialchars($hc['tratamiento'])) ?></div>
                                     </div>
