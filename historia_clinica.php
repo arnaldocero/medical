@@ -10,6 +10,7 @@ include 'layout/nav.php';
 include 'layout/sidebar.php';
 require_once 'config/db.php';
 require_once 'config/rips.php';
+require_once 'config/odontograma.php';
 
 $cita_id = $_GET['cita_id'] ?? '';
 
@@ -553,85 +554,58 @@ $campos_formato  = $formato['campos'];
 
                             <?php endif; ?>
 
-                            <?php if ($es_odontologo): ?>
+                            <?php if ($es_odontologo):
+                                // Se parte del odontograma de la última atención del paciente que lo tenga
+                                $stmtOdAnt = $pdo->prepare("SELECT o.numero_diente, o.cara_diente, o.estado_diente, h.fecha_registro
+                                                            FROM historias_odontogramas o JOIN historias_clinicas h ON h.id = o.historia_clinica_id
+                                                            WHERE o.historia_clinica_id = (SELECT MAX(h2.id) FROM historias_clinicas h2
+                                                                JOIN historias_odontogramas o2 ON o2.historia_clinica_id = h2.id WHERE h2.paciente_id = ?)");
+                                $stmtOdAnt->execute([$datos['paciente_id']]);
+                                $odAnterior = $stmtOdAnt->fetchAll(PDO::FETCH_ASSOC);
+                                $odEstado = estadoOdontograma($odAnterior, denticionPorEdad($edad));
+                                $odInicial = [['diente' => 0, 'cara' => 'denticion', 'estado' => $odEstado['denticion']]];
+                                foreach ($odEstado['dientes'] as $d => $e) { $odInicial[] = ['diente' => $d, 'cara' => 'diente', 'estado' => $e]; }
+                                foreach ($odEstado['caras'] as $d => $cs) { foreach ($cs as $c => $e) { $odInicial[] = ['diente' => $d, 'cara' => $c, 'estado' => $e]; } }
+                            ?>
                             <div class="tab-pane fade" id="tab-odontograma" role="tabpanel">
-                                <div class="alert alert-info shadow-sm mb-4">
-                                    <h5><i class="icon fas fa-tooth"></i> Panel de Odontograma Clínico</h5>
-                                    Seleccione el estado patológico en la paleta inferior y haga clic sobre la cara correspondiente del diente.
-                                </div>
+                                <?php if ($odAnterior): ?>
+                                <div class="alert alert-light border small py-2"><i class="fas fa-history text-info mr-1"></i>
+                                    Se cargó el odontograma de la atención del <strong><?= date('d/m/Y', strtotime($odAnterior[0]['fecha_registro'])) ?></strong>. Actualícelo con los hallazgos de hoy.</div>
+                                <?php endif; ?>
 
-                                <div class="card card-outline card-warning p-3 mb-4 bg-light shadow-sm">
-                                    <div class="text-center font-weight-bold mb-3 text-secondary">1. SELECCIONE EL ESTADO DIAGNÓSTICO:</div>
-                                    <div class="d-flex justify-content-center flex-wrap" style="gap: 15px;">
-                                        <label class="btn btn-outline-danger px-3 py-2 active shadow-sm" style="cursor:pointer;">
-                                            <input type="radio" name="dental_status" value="Caries" checked autocomplete="off"> 
-                                            <i class="fas fa-circle text-danger mr-1"></i> Caries
-                                        </label>
-                                        <label class="btn btn-outline-primary px-3 py-2 shadow-sm" style="cursor:pointer;">
-                                            <input type="radio" name="dental_status" value="Restaurado" autocomplete="off"> 
-                                            <i class="fas fa-circle text-primary mr-1"></i> Restaurado
-                                        </label>
-                                        <label class="btn btn-outline-warning px-3 py-2 shadow-sm" style="cursor:pointer;">
-                                            <input type="radio" name="dental_status" value="Corona" autocomplete="off"> 
-                                            <i class="fas fa-circle text-warning mr-1"></i> Corona
-                                        </label>
-                                        <label class="btn btn-outline-secondary px-3 py-2 shadow-sm" style="cursor:pointer;">
-                                            <input type="radio" name="dental_status" value="Ausente" autocomplete="off"> 
-                                            <i class="fas fa-times text-secondary mr-1"></i> Ausente / Extraído
-                                        </label>
-                                        <label class="btn btn-outline-success px-3 py-2 shadow-sm" style="cursor:pointer;">
-                                            <input type="radio" name="dental_status" value="Sano" autocomplete="off"> 
-                                            <i class="fas fa-check text-success mr-1"></i> Limpiar / Sano
-                                        </label>
-                                    </div>
-                                </div>
-
-                                <div class="odontograma-visual p-4 border rounded bg-white text-center shadow-sm" style="overflow-x: auto; white-space: nowrap;">
-                                    
-                                    <h6 class="text-left text-muted font-weight-bold border-bottom pb-1"><i class="fas fa-arrow-up"></i> Arcada Superior (Cuadrantes 1 y 2)</h6>
-                                    <div class="mb-5">
-                                        <?php 
-                                        $arcada_superior = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28];
-                                        foreach ($arcada_superior as $num_diente): 
-                                        ?>
-                                        <div class="diente-contenedor border rounded bg-light p-2 m-1 text-center" style="width: 75px; display: inline-block; vertical-align: top;">
-                                            <span class="badge badge-dark d-block mb-2" style="font-size:11px;">#<?= $num_diente ?></span>
-                                            <div class="d-flex flex-column align-items-center position-relative geometric-tooth" data-diente="<?= $num_diente ?>">
-                                                <div class="cara-diente cara-v border text-center" data-cara="vestibular" style="width:28px; height:16px; cursor:pointer; font-size:10px; background:#f4f6f9;" title="Vestibular">V</div>
-                                                <div class="d-flex justify-content-between my-1" style="width: 60px;">
-                                                    <div class="cara-diente cara-m border text-center" data-cara="mesial" style="width:16px; height:22px; cursor:pointer; font-size:10px; background:#f4f6f9;" title="Mesial">M</div>
-                                                    <div class="cara-diente cara-o border text-center" data-cara="oclusal" style="width:22px; height:22px; cursor:pointer; font-size:10px; background:#f4f6f9;" title="Oclusal">O</div>
-                                                    <div class="cara-diente cara-d border text-center" data-cara="distal" style="width:16px; height:22px; cursor:pointer; font-size:10px; background:#f4f6f9;" title="Distal">D</div>
-                                                </div>
-                                                <div class="cara-diente cara-l border text-center" data-cara="palatina" style="width:28px; height:16px; cursor:pointer; font-size:10px; background:#f4f6f9;" title="Palatina/Lingual">P</div>
-                                            </div>
-                                        </div>
+                                <div class="d-flex flex-wrap align-items-center mb-2" style="gap:10px">
+                                    <strong class="small text-muted">DENTICIÓN:</strong>
+                                    <div class="btn-group btn-group-sm btn-group-toggle" id="od-denticion">
+                                        <?php foreach (['permanente' => 'Permanente', 'temporal' => 'Temporal', 'mixta' => 'Mixta'] as $v => $t): ?>
+                                        <button type="button" class="btn btn-outline-secondary<?= $odEstado['denticion'] === $v ? ' active' : '' ?>" data-denticion="<?= $v ?>"><?= $t ?></button>
                                         <?php endforeach; ?>
                                     </div>
-
-                                    <h6 class="text-left text-muted font-weight-bold border-bottom pb-1"><i class="fas fa-arrow-down"></i> Arcada Inferior (Cuadrantes 4 y 3)</h6>
-                                    <div>
-                                        <?php 
-                                        $arcada_inferior = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38];
-                                        foreach ($arcada_inferior as $num_diente): 
-                                        ?>
-                                        <div class="diente-contenedor border rounded bg-light p-2 m-1 text-center" style="width: 75px; display: inline-block; vertical-align: top;">
-                                            <span class="badge badge-dark d-block mb-2" style="font-size:11px;">#<?= $num_diente ?></span>
-                                            <div class="d-flex flex-column align-items-center position-relative geometric-tooth" data-diente="<?= $num_diente ?>">
-                                                <div class="cara-diente cara-l border text-center" data-cara="lingual" style="width:28px; height:16px; cursor:pointer; font-size:10px; background:#f4f6f9;" title="Lingual">L</div>
-                                                <div class="d-flex justify-content-between my-1" style="width: 60px;">
-                                                    <div class="cara-diente cara-m border text-center" data-cara="mesial" style="width:16px; height:22px; cursor:pointer; font-size:10px; background:#f4f6f9;" title="Mesial">M</div>
-                                                    <div class="cara-diente cara-o border text-center" data-cara="oclusal" style="width:22px; height:22px; cursor:pointer; font-size:10px; background:#f4f6f9;" title="Oclusal">O</div>
-                                                    <div class="cara-diente cara-d border text-center" data-cara="distal" style="width:16px; height:22px; cursor:pointer; font-size:10px; background:#f4f6f9;" title="Distal">D</div>
-                                                </div>
-                                                <div class="cara-diente cara-v border text-center" data-cara="vestibular" style="width:28px; height:16px; cursor:pointer; font-size:10px; background:#f4f6f9;" title="Vestibular">V</div>
-                                            </div>
-                                        </div>
-                                        <?php endforeach; ?>
-                                    </div>
-
+                                    <button type="button" class="btn btn-sm btn-outline-danger ml-auto" id="od-limpiar"><i class="fas fa-eraser"></i> Limpiar todo</button>
                                 </div>
 
+                                <div class="card card-outline card-warning mb-3 shadow-sm">
+                                    <div class="card-body p-2">
+                                        <div class="small font-weight-bold text-secondary mb-1">1. Elija la convención · 2. Haga clic en la cara del diente (o en cualquier parte del diente para los símbolos del diente completo)</div>
+                                        <div class="d-flex flex-wrap" id="od-paleta" style="gap:4px">
+                                            <label class="btn btn-sm btn-outline-secondary mb-0 d-inline-flex align-items-center od-opcion" style="gap:4px">
+                                                <input type="radio" name="dental_status" value="borrar" class="d-none"><i class="fas fa-eraser"></i> Borrar
+                                            </label>
+                                            <?php foreach (ODONTOGRAMA_ESTADOS as $codigo => $e): ?>
+                                            <label class="btn btn-sm btn-outline-secondary mb-0 d-inline-flex align-items-center od-opcion<?= $codigo === 'caries' ? ' active' : '' ?>" style="gap:4px" title="<?= $e['tipo'] === 'cara' ? 'Se marca por cara' : 'Se marca en el diente completo' ?>">
+                                                <input type="radio" name="dental_status" value="<?= $codigo ?>" class="d-none"<?= $codigo === 'caries' ? ' checked' : '' ?>><?= muestraEstadoSvg($codigo) ?> <?= htmlspecialchars($e['nombre']) ?>
+                                            </label>
+                                            <?php endforeach; ?>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="border rounded bg-white p-2 shadow-sm text-center" id="od-editor" style="overflow-x:auto">
+                                    <?= odontogramaSvg($odEstado, true) ?>
+                                </div>
+                                <div class="small text-muted mt-1"><span class="text-danger font-weight-bold">Rojo</span>: lesión o tratamiento por hacer · <span class="text-primary font-weight-bold">Azul</span>: tratamiento realizado. La cara superior es vestibular en la arcada superior y lingual en la inferior; mesial va hacia la línea media.</div>
+
+                                <div class="table-responsive mt-3" id="od-indices"><?= indicesOdontogramaHtml(indicesOdontograma($odEstado)) ?></div>
+                                <script>window.ODONTOGRAMA = { estados: <?= json_encode(ODONTOGRAMA_ESTADOS, JSON_UNESCAPED_UNICODE) ?>, filas: <?= json_encode(ODONTOGRAMA_FILAS) ?>, inicial: <?= json_encode($odInicial) ?> };</script>
                                 <div class="form-group mt-4">
                                     <label><i class="fas fa-notes-medical"></i> Hallazgos Clínicos y Plan Odontológico General</label>
                                     <textarea name="observaciones_odontograma" class="form-control" rows="3" placeholder="Ej: Se observa caries penetrante en pieza 16 que requiere endodoncia. Profilaxis requerida..."></textarea>

@@ -79,6 +79,7 @@ if ($centro_cita === false || !puedeVerSede($centro_cita)) {
 
 // FORMATO DE HISTORIA: debe ser uno de los formatos disponibles para el médico
 require_once '../config/formatos.php';
+require_once '../config/odontograma.php';
 $formato_id = intval($_POST['formato_id'] ?? 0);
 $idsPermitidos = array_map('intval', array_column(formatosDelMedico($pdo, $_SESSION['id'], $_SESSION['clinica']), 'id'));
 if (!in_array($formato_id, $idsPermitidos, true)) {
@@ -196,31 +197,12 @@ try {
     }
 
     // 3. PROCESAR Y GUARDAR EL ODONTOGRAMA CLÍNICO
-    $datosOdontograma = json_decode($odontograma_raw, true);
-
-    if (is_array($datosOdontograma) && !empty($datosOdontograma)) {
-        // Query adaptado exactamente a las columnas de tu tabla `historias_odontogramas`
-        $sqlOdon = "INSERT INTO historias_odontogramas (
-                        historia_clinica_id, numero_diente, cara_diente, estado_diente, observaciones
-                    ) VALUES (?, ?, ?, ?, ?)";
-        $stmtOdon = $pdo->prepare($sqlOdon);
-
-        foreach ($datosOdontograma as $registro) {
-            $numDiente     = intval($registro['diente'] ?? 0);
-            $caraDiente    = trim($registro['cara'] ?? '');
-            $estadoDiente  = trim($registro['estado'] ?? '');
-            $observaciones = ""; // Campo disponible en tu tabla por si requieres notas personalizadas por pieza
-
-            // Validación de seguridad para que no intente guardar filas vacías
-            if ($numDiente > 0 && !empty($caraDiente) && !empty($estadoDiente)) {
-                $stmtOdon->execute([
-                    $historia_clinica_id, 
-                    $numDiente, 
-                    $caraDiente, 
-                    $estadoDiente, 
-                    $observaciones
-                ]);
-            }
+    // Solo dientes, caras y convenciones válidas (config/odontograma.php); la atención guarda el odontograma completo
+    $filasOdonto = filasOdontogramaDesdeJson($odontograma_raw);
+    if ($filasOdonto) {
+        $stmtOdon = $pdo->prepare("INSERT INTO historias_odontogramas (historia_clinica_id, numero_diente, cara_diente, estado_diente, observaciones) VALUES (?, ?, ?, ?, NULL)");
+        foreach ($filasOdonto as [$numDiente, $caraDiente, $estadoDiente]) {
+            $stmtOdon->execute([$historia_clinica_id, $numDiente, $caraDiente, $estadoDiente]);
         }
     }
     // =========================================================================

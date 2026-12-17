@@ -401,88 +401,105 @@ $(document).ready(function() {
         });
     });
 
-  // ==========================================
-    // 6. INTERACTIVIDAD DEL ODONTOGRAMA CLÍNICO
     // ==========================================
-    
-    // CONTROL VISUAL: Asegura que al cambiar de estado se marquen los inputs y clases correctamente
-    $(document).on('click', 'label.btn-outline-danger, label.btn-outline-primary, label.btn-outline-warning, label.btn-outline-secondary, label.btn-outline-success', function() {
-        // Remover la clase active de todos los botones de estado
-        $('label[style*="cursor:pointer"]').removeClass('active');
-        
-        // Añadir active al botón actual y marcar su input interno como checked
-        $(this).addClass('active');
-        $(this).find('input[name="dental_status"]').prop('checked', true);
-    });
-
-    // Captura el evento clic sobre cualquier cara mapeada de las piezas dentales
-    $(document).on('click', '.cara-diente', function(e) {
-        e.preventDefault();
-        
-        let cara = $(this).data('cara');
-        let diente = $(this).closest('.geometric-tooth').data('diente');
-        
-        // Leer el valor del input radio que esté REALMENTE seleccionado ahora mismo
-        let estado = $("input[name='dental_status']:checked").val();
-        
-        // Si por alguna razón extraña no hay ninguno checked, usamos el que tenga el label activo
-        if (!estado) {
-            estado = $(".active").find('input[name="dental_status"]').val();
-        }
-
-        // Respaldo final si todo falla
-        if (!estado) estado = "Caries"; 
-
-        // Paleta cromática según el diagnóstico clínico dental
-        let bg = "#f4f6f9";
-        let color = "#212529";
-        
-        switch(estado) {
-            case "Caries":
-                bg = "#dc3545"; // Rojo peligro
-                color = "#ffffff";
-                break;
-            case "Restaurado":
-                bg = "#007bff"; // Azul clínico
-                color = "#ffffff";
-                break;
-            case "Corona":
-                bg = "#ffc107"; // Amarillo oro
-                color = "#212529";
-                break;
-            case "Ausente":
-                bg = "#6c757d"; // Gris cementerio / Extraído
-                color = "#ffffff";
-                break;
-            case "Sano":
-                bg = "#f4f6f9"; // Restaurar al color neutro de fábrica
-                color = "#212529";
-                break;
-        }
-
-        // Ejecutar los cambios gráficos en el DOM sobre el objeto cliqueado
-        $(this).css({
-            "background-color": bg,
-            "color": color
+    // 6. ODONTOGRAMA (dibujo y convenciones en config/odontograma.php)
+    // ==========================================
+    if (window.ODONTOGRAMA && $('#od-editor').length) {
+        const OD = window.ODONTOGRAMA;
+        const od = { denticion: 'permanente', caras: {}, dientes: {} };
+        OD.inicial.forEach(r => {
+            if (r.cara === 'denticion') od.denticion = r.estado;
+            else if (r.cara === 'diente') od.dientes[r.diente] = r.estado;
+            else (od.caras[r.diente] = od.caras[r.diente] || {})[r.cara] = r.estado;
         });
+        const filasVisibles = { permanente: ['permanente_superior', 'permanente_inferior'], temporal: ['temporal_superior', 'temporal_inferior'],
+            mixta: ['permanente_superior', 'temporal_superior', 'temporal_inferior', 'permanente_inferior'] };
 
-        // Administrar la estructura lógica dentro del array para el JSON
-        let index = datosOdontograma.findIndex(x => x.diente === diente && x.cara === cara);
-
-        if (index > -1) {
-            if (estado === "Sano") {
-                datosOdontograma.splice(index, 1); // Si se marca sano, se retira de las patologías
-            } else {
-                datosOdontograma[index].estado = estado; // Actualizar diagnóstico previo
-            }
-        } else if (estado !== "Sano") {
-            datosOdontograma.push({ diente: diente, cara: cara, estado: estado }); // Registrar nuevo hallazgo
+        function pintarCara($cara, estado) {
+            const e = estado ? OD.estados[estado] : null;
+            $cara.attr({ fill: e ? e.relleno : '#ffffff', stroke: e && e.borde ? e.borde : '#6c757d', 'stroke-width': e && e.borde ? 2.5 : 1 });
+        }
+        function pintarDiente(d) {
+            const $g = $('#od-editor .od-diente[data-diente="' + d + '"]');
+            $g.find('.od-simbolo').hide();
+            if (od.dientes[d]) $g.find('.od-simbolo[data-estado="' + od.dientes[d] + '"]').show();
+        }
+        // Filas de la dentición elegida, en orden y sin huecos
+        function mostrarFilas() {
+            const visibles = filasVisibles[od.denticion];
+            let y = 6;
+            $('#od-editor .od-fila').each(function () {
+                const ver = visibles.indexOf($(this).data('fila')) > -1;
+                $(this).toggle(ver);
+                if (ver) { this.setAttribute('transform', 'translate(0,' + y + ')'); y += 72; }
+            });
+            const svg = $('#od-editor svg')[0], vb = svg.getAttribute('viewBox').split(' ');
+            svg.setAttribute('viewBox', vb[0] + ' ' + vb[1] + ' ' + vb[2] + ' ' + (y + 4));
+            $('#od-denticion button').removeClass('active').filter('[data-denticion="' + od.denticion + '"]').addClass('active');
+        }
+        // Índices COP / ceo (misma regla que indicesOdontograma() en config/odontograma.php)
+        function calcularIndices() {
+            const vacio = () => ({ sanos: 0, C: 0, Cnc: 0, O: 0, P: 0, Ort: 0 });
+            const res = { COP: vacio(), ceo: vacio() }, orden = ['Ort', 'X', 'P', 'C', 'Cnc', 'O'];
+            filasVisibles[od.denticion].forEach(fila => OD.filas[fila].forEach(d => {
+                const clases = [];
+                if (od.dientes[d]) clases.push(OD.estados[od.dientes[d]].clase);
+                Object.values(od.caras[d] || {}).forEach(e => clases.push(OD.estados[e].clase));
+                const clase = orden.find(c => clases.indexOf(c) > -1) || 'sanos';
+                if (clase !== 'X') res[d >= 51 ? 'ceo' : 'COP'][clase]++;
+            }));
+            Object.keys(res).forEach(k => {
+                const v = res[k];
+                v.total = v.C + v.O + v.P; v.total_modificado = v.total + v.Cnc;
+                Object.keys(v).forEach(c => $('#od-indices tr[data-indice="' + k + '"] td[data-c="' + c + '"]').text(v[c]));
+            });
+        }
+        function sincronizar() {
+            const datos = [{ diente: 0, cara: 'denticion', estado: od.denticion }];
+            Object.keys(od.dientes).forEach(d => datos.push({ diente: +d, cara: 'diente', estado: od.dientes[d] }));
+            Object.keys(od.caras).forEach(d => Object.keys(od.caras[d]).forEach(c => datos.push({ diente: +d, cara: c, estado: od.caras[d][c] })));
+            $('#odontograma_json').val(JSON.stringify(datos));
+            calcularIndices();
         }
 
-        // Sincronizar el array de datos estructurados con el input hidden correspondiente del formulario
-        $('#odontograma_json').val(JSON.stringify(datosOdontograma));
-    });
-
+        $('#od-paleta').on('click', '.od-opcion', function () {
+            $('#od-paleta .od-opcion').removeClass('active');
+            $(this).addClass('active').find('input').prop('checked', true);
+        });
+        $('#od-editor').on('click', '.od-cara', function () {
+            const d = +$(this).closest('.od-diente').data('diente'), cara = $(this).data('cara');
+            const estado = $('input[name="dental_status"]:checked').val() || 'caries';
+            if (estado === 'borrar') {
+                if (od.caras[d] && od.caras[d][cara]) { delete od.caras[d][cara]; pintarCara($(this), null); }
+                else { delete od.dientes[d]; pintarDiente(d); }
+            } else if (OD.estados[estado].tipo === 'diente') {
+                if (od.dientes[d] === estado) delete od.dientes[d]; else od.dientes[d] = estado;   // segundo clic lo quita
+                pintarDiente(d);
+            } else {
+                od.caras[d] = od.caras[d] || {};
+                if (od.caras[d][cara] === estado) { delete od.caras[d][cara]; pintarCara($(this), null); }
+                else { od.caras[d][cara] = estado; pintarCara($(this), estado); }
+            }
+            sincronizar();
+        });
+        $('#od-denticion').on('click', 'button', function () {
+            od.denticion = $(this).data('denticion');
+            mostrarFilas();
+            sincronizar();
+        });
+        $('#od-limpiar').on('click', function () {
+            Swal.fire({ title: '¿Limpiar el odontograma?', text: 'Se quitan todas las marcas de esta atención.', icon: 'warning', showCancelButton: true,
+                confirmButtonText: 'Sí, limpiar', cancelButtonText: 'Cancelar' }).then(r => {
+                if (!r.isConfirmed) return;
+                od.caras = {}; od.dientes = {};
+                $('#od-editor .od-cara').each(function () { pintarCara($(this), null); });
+                $('#od-editor .od-simbolo').hide();
+                sincronizar();
+            });
+        });
+        mostrarFilas();
+        sincronizar();
+    }
     // ==========================================
     // 7. INTERACTIVIDAD EXAMEN DE LA VISTA (NUEVO)
     // ==========================================

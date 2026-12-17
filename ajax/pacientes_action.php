@@ -7,6 +7,7 @@ session_start();
 // Seguridad: sesión activa + permiso del módulo
 require_once __DIR__ . '/../config/security.php';
 require_once __DIR__ . '/../config/roles.php';
+require_once __DIR__ . '/../config/odontograma.php';
 requerirPermisoAJAX('pacientes.gestionar');
 
 if (!isset($_SESSION['id']) || !isset($_SESSION['clinica'])) {
@@ -502,38 +503,15 @@ switch ($action) {
                                 <?php endif; ?>
 
                                 <?php if (!empty($odontograma)): ?>
-                                <div class="col-md-6 mb-3">
+                                <div class="col-12 mb-3">
                                     <div class="card card-warning card-inner shadow-sm">
                                         <div class="card-header py-1 text-dark">
-                                            <h6 class="m-0 font-weight-bold"><i class="fas fa-tooth"></i> Hallazgos en Odontograma</h6>
+                                            <h6 class="m-0 font-weight-bold"><i class="fas fa-tooth"></i> Odontograma</h6>
                                         </div>
-                                        <div class="card-body p-2" style="max-height: 200px; overflow-y: auto;">
-                                            <table class="table table-xs table-hover m-0 table-striped text-sm">
-                                                <thead>
-                                                    <tr>
-                                                        <th>Diente</th>
-                                                        <th>Cara</th>
-                                                        <th>Estado Clínico</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    <?php foreach ($odontograma as $odon): ?>
-                                                    <tr>
-                                                        <td class="font-weight-bold text-center">#<?= $odon['numero_diente'] ?></td>
-                                                        <td><span class="badge badge-secondary"><?= htmlspecialchars($odon['cara_diente']) ?></span></td>
-                                                        <td>
-                                                            <span class="badge badge-danger"><?= htmlspecialchars($odon['estado_diente']) ?></span>
-                                                            <?= !empty($odon['observaciones']) ? '<small class="d-block text-muted">'.htmlspecialchars($odon['observaciones']).'</small>' : '' ?>
-                                                        </td>
-                                                    </tr>
-                                                    <?php endforeach; ?>
-                                                </tbody>
-                                            </table>
-                                        </div>
+                                        <div class="card-body p-2 text-center"><?= odontogramaSoloLecturaHtml($odontograma) ?></div>
                                     </div>
                                 </div>
                                 <?php endif; ?>
-
                                 <?php if (!empty($hc['tratamiento'])): ?>
                                 <div class="col-md-6 mb-3">
                                     <div class="card card-warning card-inner shadow-sm">

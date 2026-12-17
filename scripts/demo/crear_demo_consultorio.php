@@ -208,7 +208,8 @@ foreach ([[0, 5, '09:00', ['890201', '895100'], 'PALPITACIONES OCASIONALES', 'R0
         'imc' => 24.22, 'examen_physical' => 'SIN HALLAZGOS DE ALARMA', 'diagnostico_id' => dx($pdo, $dxP), 'finalidad' => '15', 'causa_atencion' => $dxP === 'S610' ? '26' : '38',
         'tipo_diagnostico' => '02', 'incapacidad' => 'NO', 'tratamiento' => 'MANEJO AMBULATORIO', 'fecha_registro' => "$fecha $hora:00"]);
     if ($odo) {   // odontograma de la atención odontológica anterior
-        foreach ([[36, 'oclusal', 'Caries'], [46, 'oclusal', 'Restaurado'], [18, 'vestibular', 'Ausente']] as [$diente, $cara, $estado]) {
+        foreach ([[0, 'denticion', 'permanente'], [36, 'oclusal', 'caries'], [36, 'distal', 'caries'], [46, 'oclusal', 'obturado'], [18, 'diente', 'ausente'],
+            [16, 'diente', 'endodoncia'], [16, 'oclusal', 'obturado'], [27, 'diente', 'corona'], [38, 'diente', 'extraccion_indicada'], [25, 'oclusal', 'caries_nc'], [14, 'oclusal', 'sellante']] as [$diente, $cara, $estado]) {
             insertar($pdo, 'historias_odontogramas', ['historia_clinica_id' => $h, 'numero_diente' => $diente, 'cara_diente' => $cara, 'estado_diente' => $estado, 'observaciones' => null]);
         }
     }
