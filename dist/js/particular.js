@@ -13,7 +13,6 @@ $(document).ready(function () {
         language: { inputTooShort: () => 'Escriba al menos 2 letras o números', noResults: () => 'Sin resultados: use el botón "Nuevo"', searching: () => 'Buscando...' }
     });
     $('#parServicios').select2({ theme: 'bootstrap4', placeholder: 'Consulta, procedimiento u otro servicio' });
-    $('#npMunicipio').select2({ theme: 'bootstrap4', dropdownParent: $('#modalNuevoPaciente') });
 
     function modo() { return $('input[name="modo"]:checked').val(); }
 
@@ -66,20 +65,11 @@ $(document).ready(function () {
     $('#parServicios, #parMetodo').on('change', recalcular);
     $('#parRecibido').on('input', recalcular);
 
-    // Paciente nuevo
-    $('#formNuevoPaciente').on('submit', function (e) {
-        e.preventDefault();
-        $.post(url, $(this).serialize(), function (res) {
-            if (res.status !== 'success') {
-                Swal.fire('Atención', res.message, 'warning');
-                return;
-            }
-            $('#modalNuevoPaciente').modal('hide');
-            $('#formNuevoPaciente')[0].reset();
-            const opcion = new Option(res.paciente.text, res.paciente.id, true, true);
-            $('#parPaciente').append(opcion).trigger('change');
-            toastr.success(res.message);
-        }, 'json');
+    // Paciente nuevo (dist/js/paciente_rapido.js): queda seleccionado
+    $(document).on('pacienteRegistrado', function (e, p) {
+        $('#parPaciente').append(new Option(p.text, p.id, true, true)).trigger('change');
+        $('#parPaciente').select2('data')[0].eps = p.eps;
+        $('#parPaciente').trigger('change');
     });
 
     // Cobrar

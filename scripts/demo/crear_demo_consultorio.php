@@ -169,6 +169,11 @@ foreach ([['ACETAMINOFÉN', 'TABLETA 500 MG'], ['LOSARTÁN', 'TABLETA 50 MG'], [
 }
 paso('6 servicios con precio particular (medicina y odontología), resolución DIAN de prueba y factura electrónica SIMULADA');
 
+// EPS ficticias: en modo particular la EPS del paciente es opcional (se registra aunque se le cobre como particular)
+foreach ([["EPS BIENESTAR (DEMO)", "EPSD01", "900999101-3"], ["EPS VIDA PLENA (DEMO)", "EPSD02", "900999102-1"]] as [$n, $cod, $nit]) {
+    insertar($pdo, "eps", ["clinica_id" => $clinica, "nombre" => $n, "codigo_minsalud" => $cod, "nit" => $nit, "estado" => 1]);
+}
+
 // 4. Pacientes particulares (ficticios)
 $paciente = [];
 foreach ([['LUISA FERNANDA ACOSTA', 'CC', '1002000201', '1985-06-12', 'Femenino', '08001'], ['JORGE ELIÉCER MOLINA', 'CC', '1002000202', '1959-02-25', 'Masculino', '08001'],

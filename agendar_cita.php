@@ -37,6 +37,9 @@ $centros = $stmtCentros->fetchAll();
 ?>
 
 <link rel="stylesheet" href="plugins/sweetalert2-theme-bootstrap-4/bootstrap-4.min.css">
+<link rel="stylesheet" href="plugins/select2/css/select2.min.css">
+<link rel="stylesheet" href="plugins/select2-bootstrap4-theme/select2-bootstrap4.min.css">
+<style>#formAgendarPasoAPaso .input-group > .select2-container { flex: 1 1 auto; width: 1% !important; }</style>
 
 <div class="content-wrapper">
     <section class="content-header">
@@ -58,12 +61,20 @@ $centros = $stmtCentros->fetchAll();
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label>1. Seleccione el Paciente <span class="text-danger">*</span></label>
-                            <select name="paciente_id" id="paciente_id" class="form-control select2" required>
+                            <div class="input-group flex-nowrap">
+                            <select name="paciente_id" id="paciente_id" class="form-control" style="width:100%" required>
                                 <option value="">-- Seleccione un Paciente --</option>
                                 <?php foreach($pacientes as $p): ?>
                                     <option value="<?= $p['id'] ?>"><?= htmlspecialchars($p['nombre']) ?></option>
                                 <?php endforeach; ?>
                             </select>
+                                <div class="input-group-append">
+                                    <button type="button" class="btn btn-outline-success" id="btnNuevoPacienteAgenda" data-toggle="modal" data-target="#modalNuevoPaciente" title="Registrar un paciente nuevo sin salir de la agenda">
+                                        <i class="fas fa-user-plus"></i> Nuevo
+                                    </button>
+                                </div>
+                            </div>
+                            <small class="text-muted">¿No aparece? Regístrelo con <strong>Nuevo</strong> y queda seleccionado.</small>
                         </div>
 
                         <div class="col-md-6 mb-3">
@@ -139,5 +150,7 @@ $centros = $stmtCentros->fetchAll();
         </div>
     </section>
 </div>
+
+<?php $npCentroCampo = '#centro_id'; include 'layout/modal_paciente_rapido.php'; ?>
 
 <?php include 'layout/footer.php'; ?>

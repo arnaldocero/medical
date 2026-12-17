@@ -51,61 +51,10 @@ try {
         responder(['results' => $resultados]);
     }
 
-    // ------------------------------------------------------------ Registro rápido de paciente particular
+    // ------------------------------------------------------------ Registro rápido de paciente (lógica compartida con la agenda)
     if ($action === 'registrar_paciente') {
-        $tipoDoc = strtoupper(trim($_POST['tipo_documento'] ?? 'CC'));
-        $documento = preg_replace('/\s+/', '', $_POST['documento_identidad'] ?? '');
-        $nombre = mb_strtoupper(trim($_POST['nombre'] ?? ''));
-        $nacimiento = $_POST['fecha_nacimiento'] ?? '';
-        $genero = $_POST['genero'] ?? '';
-        $telefono = trim($_POST['telefono_contacto'] ?? '');
-        $municipio = trim($_POST['municipio_residencia'] ?? '');
-        $zona = trim($_POST['zona_residencia'] ?? '02');
-        $email = trim($_POST['email'] ?? '') ?: null;
-
-        $fn = DateTime::createFromFormat('Y-m-d', $nacimiento);
-        if (mb_strlen($nombre) < 5 || strlen($documento) < 4 || !$fn || $nacimiento > date('Y-m-d') || !in_array($genero, ['Masculino', 'Femenino', 'Otro'], true) || $telefono === '') {
-            responder(['status' => 'warning', 'message' => 'Complete nombre, documento, fecha de nacimiento, sexo y teléfono.']);
-        }
-        if (!codigoEnCatalogo($pdo, 'TipoIdPISIS', $tipoDoc) || !codigoEnCatalogo($pdo, 'Municipio', $municipio) || !codigoEnCatalogo($pdo, 'ZonaVersion2', $zona)) {
-            responder(['status' => 'warning', 'message' => 'Revise el tipo de documento, el municipio y la zona.']);
-        }
-        if ($email !== null && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            responder(['status' => 'warning', 'message' => 'El correo no es válido.']);
-        }
-
-        // Si el documento ya existe en la clínica, se vincula a esta sede en vez de duplicarlo
-        $stmt = $pdo->prepare("SELECT u.id, u.nombre, u.clinica_id FROM pacientes_datos pd INNER JOIN usuarios_clinicas u ON u.id = pd.usuario_id WHERE pd.documento_identidad = ? LIMIT 1");
-        $stmt->execute([$documento]);
-        $existe = $stmt->fetch(PDO::FETCH_ASSOC);
-        if ($existe) {
-            if ((int) $existe['clinica_id'] !== $clinica_id) {
-                responder(['status' => 'warning', 'message' => 'El documento ya está registrado.']);
-            }
-            asignarUsuarioASede($pdo, (int) $existe['id'], $centro_id);
-            responder(['status' => 'success', 'message' => "El paciente {$existe['nombre']} ya estaba registrado: quedó disponible en esta sede.",
-                'paciente' => ['id' => (int) $existe['id'], 'text' => "{$existe['nombre']} · $tipoDoc $documento"]]);
-        }
-
-        $pdo->beginTransaction();
-        $usuario = 'p' . $documento;
-        $stmt = $pdo->prepare("SELECT COUNT(*) FROM usuarios_clinicas WHERE usuario = ?");
-        $stmt->execute([$usuario]);
-        if ((int) $stmt->fetchColumn() > 0) {
-            $usuario .= '-' . random_int(100, 999);
-        }
-        // El paciente no inicia sesión en el sistema: su clave es aleatoria
-        $pdo->prepare("INSERT INTO usuarios_clinicas (clinica_id, rol_id, nombre, usuario, email, password, estado) VALUES (?, 9, ?, ?, ?, ?, 1)")
-            ->execute([$clinica_id, $nombre, $usuario, $email, password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT)]);
-        $pacienteId = (int) $pdo->lastInsertId();
-        asignarUsuarioASede($pdo, $pacienteId, $centro_id);
-        $pdo->prepare("INSERT INTO pacientes_datos (usuario_id, fecha_nacimiento, genero, documento_identidad, tipo_documento, tipo_usuario, telefono_contacto, direccion,
-                                                   pais_residencia, municipio_residencia, zona_residencia, pais_origen, eps_id)
-                       VALUES (?, ?, ?, ?, ?, '12', ?, ?, '170', ?, ?, '170', NULL)")
-            ->execute([$pacienteId, $nacimiento, $genero, $documento, $tipoDoc, $telefono, mb_strtoupper(trim($_POST['direccion'] ?? '')), $municipio, $zona]);
-        $pdo->commit();
-        auditar($pdo, 'paciente', 'crear', $pacienteId, "Registró al paciente particular $nombre (documento $documento) desde la caja particular");
-        responder(['status' => 'success', 'message' => 'Paciente registrado.', 'paciente' => ['id' => $pacienteId, 'text' => "$nombre · $tipoDoc $documento"]]);
+        require_once '../config/pacientes.php';
+        responder(registrarPacienteRapido($pdo, $_POST, $clinica_id, (int) $centro_id, 'la caja particular'));
     }
 
     // ------------------------------------------------------------ Citas agendadas del paciente aún sin pagar

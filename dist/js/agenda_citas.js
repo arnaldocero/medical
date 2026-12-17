@@ -1,5 +1,24 @@
 $(document).ready(function() {
 
+    // --- Paciente: buscador y registro rápido sin salir de la agenda ---
+    if ($('#formAgendarPasoAPaso').length) {
+        $('#paciente_id').select2({
+            theme: 'bootstrap4', placeholder: '-- Seleccione un Paciente --', width: '100%',
+            language: { noResults: () => 'No está registrado: use el botón "Nuevo"' }
+        });
+        // Lo escrito en el buscador pasa al formulario del paciente nuevo
+        $(document).on('keyup', '.select2-search__field', function () {
+            $('#btnNuevoPacienteAgenda').data('buscado', $(this).val());
+        });
+        $(document).on('pacienteRegistrado', function (e, p) {
+            if (!$('#paciente_id option[value="' + p.id + '"]').length) {
+                $('#paciente_id').append(new Option(p.text.split(' · ')[0], p.id));
+            }
+            $('#paciente_id').val(String(p.id)).trigger('change');
+            $('#btnNuevoPacienteAgenda').data('buscado', '');
+        });
+    }
+
     // --- ACCIÓN 1: Cambio de Sede (Centro Médico) ---
     $('#centro_id').on('change', function() {
         let centro_id = $(this).val();

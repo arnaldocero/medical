@@ -176,70 +176,7 @@ include 'layout/sidebar.php';
     </section>
 </div>
 
-<!-- MODAL: PACIENTE NUEVO (registro rápido en caja) -->
-<div class="modal fade" id="modalNuevoPaciente" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-lg" role="document">
-        <div class="modal-content">
-            <form id="formNuevoPaciente" autocomplete="off">
-                <input type="hidden" name="action" value="registrar_paciente">
-                <div class="modal-header bg-success">
-                    <h5 class="modal-title"><i class="fas fa-user-plus"></i> Paciente particular nuevo</h5>
-                    <button type="button" class="close" data-dismiss="modal">&times;</button>
-                </div>
-                <div class="modal-body">
-                    <div class="form-row">
-                        <div class="form-group col-md-4">
-                            <label for="npTipoDoc">Tipo de documento *</label>
-                            <select name="tipo_documento" id="npTipoDoc" class="form-control"><?= $sede ? opcionesCatalogoRips($pdo, 'TipoIdPISIS', 'CC') : '' ?></select>
-                        </div>
-                        <div class="form-group col-md-4">
-                            <label for="npDoc">Número de documento *</label>
-                            <input type="text" name="documento_identidad" id="npDoc" class="form-control" required minlength="4" maxlength="20">
-                        </div>
-                        <div class="form-group col-md-4">
-                            <label for="npTel">Teléfono *</label>
-                            <input type="text" name="telefono_contacto" id="npTel" class="form-control" required maxlength="20">
-                        </div>
-                        <div class="form-group col-md-8">
-                            <label for="npNombre">Nombre completo *</label>
-                            <input type="text" name="nombre" id="npNombre" class="form-control" required minlength="5" maxlength="150">
-                        </div>
-                        <div class="form-group col-md-4">
-                            <label for="npNacimiento">Fecha de nacimiento *</label>
-                            <input type="date" name="fecha_nacimiento" id="npNacimiento" class="form-control" required max="<?= date('Y-m-d') ?>">
-                        </div>
-                        <div class="form-group col-md-4">
-                            <label for="npGenero">Sexo *</label>
-                            <select name="genero" id="npGenero" class="form-control" required>
-                                <option value="">Seleccione...</option><option value="Femenino">Femenino</option><option value="Masculino">Masculino</option><option value="Otro">Otro</option>
-                            </select>
-                        </div>
-                        <div class="form-group col-md-5">
-                            <label for="npMunicipio">Municipio de residencia *</label>
-                            <select name="municipio_residencia" id="npMunicipio" class="form-control" style="width:100%;" required><?= $sede ? opcionesMunicipiosRips($pdo) : '' ?></select>
-                        </div>
-                        <div class="form-group col-md-3">
-                            <label for="npZona">Zona *</label>
-                            <select name="zona_residencia" id="npZona" class="form-control"><?= $sede ? opcionesCatalogoRips($pdo, 'ZonaVersion2', '02', false) : '' ?></select>
-                        </div>
-                        <div class="form-group col-md-7">
-                            <label for="npDireccion">Dirección</label>
-                            <input type="text" name="direccion" id="npDireccion" class="form-control" maxlength="200">
-                        </div>
-                        <div class="form-group col-md-5">
-                            <label for="npEmail">Correo (para enviarle la factura)</label>
-                            <input type="email" name="email" id="npEmail" class="form-control" maxlength="100">
-                        </div>
-                    </div>
-                    <small class="text-muted">Los datos que pide el RIPS quedan completos desde el registro. El resto de la ficha se puede completar luego en Gestión de pacientes.</small>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-success"><i class="fas fa-save"></i> Registrar y seleccionar</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
+<!-- MODAL: PACIENTE NUEVO (registro rápido compartido con la agenda) -->
+<?php include 'layout/modal_paciente_rapido.php'; ?>
 
 <?php include 'layout/footer.php'; ?>

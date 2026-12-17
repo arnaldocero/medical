@@ -54,6 +54,7 @@ if (!function_exists('versionArchivo')) {
 <script src="<?= versionArchivo('dist/js/rips.js') ?>"></script>
 <script src="<?= versionArchivo('dist/js/facturacion_electronica.js') ?>"></script>
 <script src="<?= versionArchivo('dist/js/particular.js') ?>"></script>
+<script src="<?= versionArchivo('dist/js/paciente_rapido.js') ?>"></script>
 <script src="<?= versionArchivo('dist/js/expediente.js') ?>"></script>
 <script src="<?= versionArchivo('dist/js/atencion_express.js') ?>"></script>
 <script src="<?= versionArchivo('dist/js/roles.js') ?>"></script>
