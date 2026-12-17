@@ -311,20 +311,27 @@ function formularioAntecedentesHtml(array $catalogo, array $datos): string
     return $h . '</div>';
 }
 
-/** Vista de solo lectura (historial) de un catálogo: solo lo registrado, agrupado. Vacío si no hay nada. */
+/**
+ * Vista de solo lectura (historial e impresión) de un catálogo. Si la atención tiene algún dato del catálogo se
+ * muestran TODOS sus grupos e ítems (lo no registrado como "Sin dato"), como en el formato impreso de historia
+ * clínica. Si no tiene ninguno, devuelve vacío (p. ej. el examen odontológico en medicina general).
+ */
 function antecedentesSoloLecturaHtml(array $datos, array $catalogo = ANTECEDENTES_GRUPOS): string
 {
-    $h = '';
+    if (!array_intersect_key($datos, $catalogo)) {
+        return '';
+    }
+    $sinDato = '<span class="text-muted">Sin dato</span>';
+    $h = '<table class="table table-sm table-bordered mb-0 small ant-lectura">';
     foreach ($catalogo as $grupo => $g) {
-        if (empty($datos[$grupo])) {
-            continue;
-        }
         $h .= '<tr class="table-active"><th colspan="3">' . htmlspecialchars($g['nombre']) . '</th></tr>';
         foreach (itemsAntecedente($grupo) as $item => $def) {
-            if (!isset($datos[$grupo][$item])) {
+            $v = $datos[$grupo][$item] ?? null;
+            $nombre = htmlspecialchars($g['tipo'] === 'texto' ? $g['nombre'] : $def['nombre']);
+            if ($v === null) {
+                $h .= '<tr><td style="width:40%">' . $nombre . '</td><td style="width:90px"></td><td>' . $sinDato . '</td></tr>';
                 continue;
             }
-            $v = $datos[$grupo][$item];
             $valor = htmlspecialchars($v['detalle']);
             if ($def['tipo'] === 'opciones' || $def['tipo'] === 'texto') {
                 $badge = '';
@@ -336,9 +343,8 @@ function antecedentesSoloLecturaHtml(array $datos, array $catalogo = ANTECEDENTE
                     $valor = 'Veces al día: ' . $valor;
                 }
             }
-            $h .= '<tr><td style="width:40%">' . htmlspecialchars($g['tipo'] === 'texto' ? $g['nombre'] : $def['nombre']) . '</td><td style="width:90px" class="text-center">' . $badge
-                . '</td><td>' . nl2br($valor) . '</td></tr>';
+            $h .= '<tr><td style="width:40%">' . $nombre . '</td><td style="width:90px" class="text-center">' . $badge . '</td><td>' . nl2br($valor) . '</td></tr>';
         }
     }
-    return $h === '' ? '' : '<table class="table table-sm table-bordered mb-0 small">' . $h . '</table>';
+    return $h . '</table>';
 }

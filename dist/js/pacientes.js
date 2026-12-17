@@ -239,6 +239,10 @@ $(document).ready(function () {
                     .card-teal { border-top: 3px solid #20c997 !important; }
                     .text-teal { color: #20c997 !important; }
                     .bg-teal { background-color: #20c997 !important; color: #fff !important; }
+                    .od-svg { max-width: 100% !important; }
+                    .ant-lectura td, .ant-lectura th { padding: 2px 6px !important; }
+                    .table-active, .table-active > th { background-color: #e9ecef !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                    svg { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
                     @media print {
                         .no-print { display: none !important; }
                         body { padding: 0; }
@@ -261,6 +265,8 @@ $(document).ready(function () {
                 </div>
                 <script>
                     window.onload = function() {
+                        // Convenciones del odontograma desplegadas en el impreso
+                        document.querySelectorAll("details").forEach(function (d) { d.open = true; });
                         setTimeout(function() {
                             window.print();
                             window.close();
