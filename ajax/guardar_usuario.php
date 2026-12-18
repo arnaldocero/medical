@@ -58,6 +58,38 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         }
 
         $antesAud = $idUsuario ? filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, p.tipo_documento, p.documento_identidad, p.telefono, p.direccion, p.cargo FROM usuarios_clinicas u LEFT JOIN perfiles_usuarios p ON p.usuario_id = u.id WHERE u.id = ?', [$idUsuario]) : null;
+
+        // Usuario, correo y documento no se pueden repetir. Al editar solo se revisa lo que cambió,
+        // para no impedir otros cambios en cuentas que ya estaban repetidas.
+        foreach (['nombre', 'usuario', 'email', 'documento'] as $campo) {
+            $_POST[$campo] = trim($_POST[$campo] ?? '');
+        }
+        $cambio = fn($campo, $columna) => !$antesAud || strcasecmp($_POST[$campo], trim((string) $antesAud[$columna])) !== 0;
+        if ($_POST['nombre'] === '' || $_POST['usuario'] === '') {
+            throw new Exception('Complete el nombre y el usuario.');
+        }
+        if (!$idUsuario && ($_POST['password'] ?? '') === '') {
+            throw new Exception('Escriba la contraseña del usuario.');
+        }
+        if ($cambio('email', 'email') && !filter_var($_POST['email'], FILTER_VALIDATE_EMAIL)) {
+            throw new Exception('Escriba un correo válido.');
+        }
+        // El inicio de sesión acepta usuario o correo, en todas las clínicas (los pacientes no inician sesión)
+        $stmtRep = $pdo->prepare('SELECT clinica_id, estado FROM usuarios_clinicas WHERE (usuario = ? OR email = ?) AND id <> ? AND rol_id NOT IN (' . listaSqlRoles(ROLES_PACIENTES) . ') ORDER BY estado DESC LIMIT 1');
+        $stmtDoc = $pdo->prepare('SELECT u.clinica_id, u.estado FROM perfiles_usuarios p INNER JOIN usuarios_clinicas u ON u.id = p.usuario_id WHERE p.documento_identidad = ? AND u.id <> ? LIMIT 1');
+        foreach (['usuario' => ['usuario', 'El nombre de usuario'], 'email' => ['email', 'El correo'], 'documento' => ['documento_identidad', 'El documento']] as $campo => [$columna, $titulo]) {
+            $valor = $_POST[$campo];
+            if ($valor === '' || !$cambio($campo, $columna)) {
+                continue;
+            }
+            $stmtX = $campo === 'documento' ? $stmtDoc : $stmtRep;
+            $stmtX->execute($campo === 'documento' ? [$valor, intval($idUsuario)] : [$valor, $valor, intval($idUsuario)]);
+            if ($rep = $stmtX->fetch(PDO::FETCH_ASSOC)) {
+                $deQuien = intval($rep['clinica_id']) === intval($_SESSION['clinica']) && !intval($rep['estado']) ? 'lo tiene un usuario desactivado de su clínica' : 'ya está en uso';
+                throw new Exception("$titulo \"$valor\" $deQuien. Escriba otro.");
+            }
+        }
+
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $pdo->beginTransaction();
 
