@@ -52,6 +52,7 @@ try {
     <section class="content">
         <div class="card card-outline card-primary shadow">
             <div class="card-body">
+                <p class="text-muted small">Los cambios que haga aquí solo afectan a su clínica. Los <b>roles base</b> vienen con el sistema: puede cambiar sus permisos y volver a los originales cuando quiera. También puede crear roles propios.</p>
                 <div class="table-responsive">
                     <table id="tablaRoles" class="table table-bordered table-striped w-100">
                         <thead>

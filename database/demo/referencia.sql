@@ -43,7 +43,7 @@ INSERT INTO `rips_catalogos` VALUES ('coberturaPlan','01','Plan de beneficios en
 /*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
 
 /*!40000 ALTER TABLE `roles_clinicas` DISABLE KEYS */;
-INSERT INTO `roles_clinicas` VALUES (1,'Admin','Administrador de la clínica'),(2,'Medico','Personal médico y especialistas'),(3,'Recepcion','Atención al cliente y citas'),(4,'Contador','Gestión financiera'),(5,'Paciente','Acceso a portal de resultados y citas'),(6,'Medico Especialista','Médico tratante con subespecialidad quirúrgica o clínica'),(7,'Medico General','Médico de atención primaria y triaje'),(8,'Paciente Beneficiario','Paciente menor de edad o dependiente'),(9,'Paciente Particular','Paciente privado sin convenio EPS'),(10,'Enfermera','Enfermera asistente'),(11,'Demo Presentación','Rol unificado para mostrar el flujo completo al cliente sin cambiar de cuenta'),(12,'Odontólogo','Odontólogo');
+INSERT INTO `roles_clinicas` (`id`,`nombre_rol`,`descripcion`) VALUES (1,'Admin','Administrador de la clínica'),(2,'Medico','Personal médico y especialistas'),(3,'Recepcion','Atención al cliente y citas'),(4,'Contador','Gestión financiera'),(5,'Paciente','Acceso a portal de resultados y citas'),(6,'Medico Especialista','Médico tratante con subespecialidad quirúrgica o clínica'),(7,'Medico General','Médico de atención primaria y triaje'),(8,'Paciente Beneficiario','Paciente menor de edad o dependiente'),(9,'Paciente Particular','Paciente privado sin convenio EPS'),(10,'Enfermera','Enfermera asistente'),(11,'Demo Presentación','Rol unificado para mostrar el flujo completo al cliente sin cambiar de cuenta'),(12,'Odontólogo','Odontólogo');
 /*!40000 ALTER TABLE `roles_clinicas` ENABLE KEYS */;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 

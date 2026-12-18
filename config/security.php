@@ -12,6 +12,7 @@ require_once __DIR__ . '/sede.php';
 // Protección CSRF para peticiones POST
 require_once __DIR__ . '/csrf.php';
 require_once __DIR__ . '/clinica.php';
+require_once __DIR__ . '/roles.php';
 
 // Auditoría de cambios (función auditar())
 require_once __DIR__ . '/auditoria.php';
@@ -39,6 +40,13 @@ function mensajeErrorInterno($e) {
 
 function cargarPermisosUsuario($pdo, $rol_id) {
     $_SESSION['permisos'] = [];
+    try {
+        // La versión de la clínica si cambió los permisos del rol; si no, la plantilla
+        $_SESSION['permisos'] = array_values(permisosDelRol($pdo, $rol_id, $_SESSION['clinica'] ?? 0));
+        return;
+    } catch (PDOException $e) {
+        // Sin la migración 015 se usan los permisos comunes
+    }
     try {
         $sql = "SELECT p.slug FROM permisos p
                 INNER JOIN rol_permisos rp ON p.id = rp.permiso_id

@@ -1,5 +1,6 @@
 $(document).ready(function () {
     const ajaxUrl = 'ajax/roles_action.php';
+    const esc = t => $('<div>').text(t ?? '').html().replace(/"/g, '&quot;');
 
     // 1. Inicializar DataTable
     const tablaRoles = $('#tablaRoles').DataTable({
@@ -13,14 +14,15 @@ $(document).ready(function () {
             { "data": "id", "className": "text-center font-weight-bold" },
             { 
                 "data": "nombre_rol",
-                "render": function(data) {
-                    return `<span class="badge badge-primary px-2 py-1">${data}</span>`;
+                "render": function(data, type, row) {
+                    const tipo = Number(row.es_base) ? (Number(row.personalizado) ? 'Base · permisos de su clínica' : 'Base') : 'Propio de su clínica';
+                    return `<span class="badge badge-primary px-2 py-1">${esc(data)}</span><br><small class="text-muted">${tipo}</small>`;
                 }
             },
             { 
                 "data": "descripcion",
                 "render": function(data) {
-                    return data ? data : '<span class="text-muted font-italic">Sin descripción</span>';
+                    return data ? esc(data) : '<span class="text-muted font-italic">Sin descripción</span>';
                 }
             },
             { 
@@ -42,9 +44,12 @@ $(document).ready(function () {
                 "orderable": false,
                 "className": "text-center",
                 "render": function (data, type, row) {
-                    const btnEliminar = row.id == 1 
-                        ? `<button class="btn btn-secondary btn-sm shadow-sm" disabled title="Rol protegido"><i class="fas fa-lock"></i></button>`
-                        : `<button class="btn btn-danger btn-sm btnEliminarRol shadow-sm" data-id="${row.id}" data-nombre="${row.nombre_rol}" title="Eliminar Rol"><i class="fas fa-trash"></i></button>`;
+                    if (row.id == 1) {
+                        return '<span class="text-muted small"><i class="fas fa-lock"></i> Todos los permisos</span>';
+                    }
+                    const btnEliminar = Number(row.es_base)
+                        ? (Number(row.personalizado) ? `<button class="btn btn-info btn-sm btnRestablecerRol shadow-sm" data-id="${row.id}" data-nombre="${esc(row.nombre_rol)}" title="Volver a los permisos originales"><i class="fas fa-undo"></i></button>` : '')
+                        : `<button class="btn btn-danger btn-sm btnEliminarRol shadow-sm" data-id="${row.id}" data-nombre="${esc(row.nombre_rol)}" title="Eliminar Rol"><i class="fas fa-trash"></i></button>`;
 
                     return `
                         <button class="btn btn-warning btn-sm btnEditarRol shadow-sm" data-id="${row.id}" title="Editar Rol y Permisos">
@@ -64,6 +69,7 @@ $(document).ready(function () {
     $('#btnNuevoRol').on('click', function () {
         $('#formRol')[0].reset();
         $('#idRol').val('');
+        $('#nombre_rol, #descripcion').prop('readonly', false);
         $('.chk-permiso').prop('checked', false);
 
         $('#modalRolTitle').html('<i class="fas fa-shield-alt"></i> Crear Nuevo Rol');
@@ -90,6 +96,7 @@ $(document).ready(function () {
                     $('#idRol').val(res.rol.id);
                     $('#nombre_rol').val(res.rol.nombre_rol);
                     $('#descripcion').val(res.rol.descripcion);
+                    $('#nombre_rol, #descripcion').prop('readonly', !!res.rol.es_base);
 
                     // Marcar checkboxes correspondientes
                     if (res.permisos && res.permisos.length > 0) {
@@ -98,7 +105,7 @@ $(document).ready(function () {
                         });
                     }
 
-                    $('#modalRolTitle').html(`<i class="fas fa-user-edit"></i> Modificar Rol: ${res.rol.nombre_rol}`);
+                    $('#modalRolTitle').html(`<i class="fas fa-user-edit"></i> Modificar Rol: ${esc(res.rol.nombre_rol)}`);
                     $('#modalRol .modal-header').removeClass('bg-primary').addClass('bg-warning');
                     $('#btnGuardarRol').removeClass('btn-primary').addClass('btn-warning').text('Guardar Cambios');
 
@@ -150,7 +157,7 @@ $(document).ready(function () {
         const nombre = $(this).data('nombre');
 
         Swal.fire({
-            title: `¿Eliminar el rol "${nombre}"?`,
+            title: `¿Eliminar el rol "${esc(nombre)}"?`,
             text: "Esta acción removerá el rol y sus asociaciones de permisos.",
             icon: 'warning',
             showCancelButton: true,
@@ -178,6 +185,25 @@ $(document).ready(function () {
                     }
                 });
             }
+        });
+    });
+
+    // Volver a los permisos originales de un rol base
+    $('#tablaRoles').on('click', '.btnRestablecerRol', function () {
+        const id = $(this).data('id');
+        Swal.fire({
+            title: `¿Restablecer "${esc($(this).data('nombre'))}"?`,
+            text: 'Se pierden los cambios de permisos que hizo su clínica en este rol y vuelven los originales.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Sí, restablecer',
+            cancelButtonText: 'Cancelar'
+        }).then((result) => {
+            if (!result.isConfirmed) return;
+            $.post(ajaxUrl, { action: 'restablecer', id: id }, function (res) {
+                Swal.fire(res.status === 'success' ? 'Listo' : 'Atención', res.message, res.status === 'success' ? 'success' : 'warning');
+                tablaRoles.ajax.reload(null, false);
+            }, 'json').fail(() => Swal.fire('Error', 'No fue posible restablecer el rol.', 'error'));
         });
     });
 

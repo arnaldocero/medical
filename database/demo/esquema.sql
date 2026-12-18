@@ -1,4 +1,4 @@
--- Estructura completa de Medical Creations (migraciones 001 a 014 incluidas) para el ambiente de DEMOSTRACIÓN.
+-- Estructura completa de Medical Creations (migraciones 001 a 015 incluidas) para el ambiente de DEMOSTRACIÓN.
 -- Generado desde la base de pruebas; la carga scripts/demo/crear_demo.php. No contiene datos de personas.
 
 
@@ -1069,7 +1069,25 @@ CREATE TABLE `roles_clinicas` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `nombre_rol` varchar(50) NOT NULL,
   `descripcion` varchar(100) DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  `clinica_id` int(11) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_rol_clinica` (`clinica_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+CREATE TABLE clinica_roles (
+  clinica_id INT NOT NULL,
+  rol_id INT NOT NULL,
+  fecha DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (clinica_id, rol_id),
+  CONSTRAINT fk_clinrol_clinica FOREIGN KEY (clinica_id) REFERENCES clientes_clinicas (id) ON DELETE CASCADE,
+  CONSTRAINT fk_clinrol_rol FOREIGN KEY (rol_id) REFERENCES roles_clinicas (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+CREATE TABLE clinica_rol_permisos (
+  clinica_id INT NOT NULL,
+  rol_id INT NOT NULL,
+  permiso_id INT NOT NULL,
+  PRIMARY KEY (clinica_id, rol_id, permiso_id),
+  CONSTRAINT fk_clinrolperm_rol FOREIGN KEY (clinica_id, rol_id) REFERENCES clinica_roles (clinica_id, rol_id) ON DELETE CASCADE,
+  CONSTRAINT fk_clinrolperm_permiso FOREIGN KEY (permiso_id) REFERENCES permisos (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;

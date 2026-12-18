@@ -23,6 +23,12 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             exit();
         }
 
+        // --- El rol debe ser base o de esta clínica (no de otra) ---
+        if (!rolDeClinica($pdo, $_POST['rol_id'])) {
+            echo json_encode(['status' => 'error', 'message' => 'El rol seleccionado no existe.']);
+            exit();
+        }
+
         // --- Solo el Administrador puede asignar el rol Admin ---
         if (!puedeTocarRol($_POST['rol_id'])) {
             echo json_encode(['status' => 'error', 'message' => 'Solo el Administrador puede asignar el rol Admin.']);
