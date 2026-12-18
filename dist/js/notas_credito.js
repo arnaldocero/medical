@@ -38,14 +38,34 @@ $(document).ready(function () {
         recalcular();
     }
 
-    $(document).on('click', '.btnNotaCredito', function () {
-        const id = $(this).data('id');
+    // Nota por una glosa aceptada en Cartera: propone concepto, motivo y valores
+    function proponerGlosa(g) {
+        $('#ncGlosaBloque').prop('hidden', !g);
+        $('#ncGlosa').val(g ? g.id : '').prop('checked', !!g);
+        if (!g) return;
+        const que = g.tipo === 'glosa' ? 'glosa' : 'devolución';
+        $('#ncGlosaTexto').text(`Corresponde a la ${que} aceptada por ${pesos(g.aceptado - g.acreditado)} (${g.codigos})`);
+        $('#formNotaCredito [name=motivo]').val(`Se acepta la ${que}${g.numero_registro ? ' ' + g.numero_registro : ''} de la EPS (${g.codigos})`);
+        if (g.tipo === 'devolucion') { $('#ncConcepto').val('2').trigger('change'); return; }
+        $('#ncConcepto').val('1');
+        $('#ncTipo').val('parcial').prop('disabled', false);
+        pintarLineas();
+        factura.lineas.forEach(l => {
+            const v = Math.min(Number(g.lineas[l.id]) || 0, Number(l.valor_disponible));
+            $(`#ncLineas [name="items[${l.id}][valor]"]`).val(v);
+            if (v > 0 && v === Number(l.valor_disponible)) $(`#ncLineas [name="items[${l.id}][cantidad]"]`).val(l.cantidad_disponible);
+        });
+        recalcular();
+    }
+
+    function abrirNota(id) {
         $('#formNotaCredito')[0].reset();
         $('#ncFacturaId').val(id);
-        $('#ncNumeroFactura').text($(this).data('numero'));
         $.post(url, { action: 'factura', factura_id: id }, function (res) {
             if (res.status !== 'success') return Swal.fire('Atención', res.message, 'warning');
             factura = res.factura;
+            $('#ncTipo').prop('disabled', false);
+            $('#ncNumeroFactura').text(factura.numero_factura);
             $('#ncConcepto').html('<option value="">Seleccione...</option>' +
                 Object.entries(res.conceptos).map(([k, v]) => `<option value="${k}">${k}. ${esc(v)}</option>`).join(''));
             $('#ncSaldo').val(pesos(factura.saldo) + ' de ' + pesos(factura.total));
@@ -56,9 +76,17 @@ $(document).ready(function () {
             $('#ncDevolucion').prop('hidden', !(factura.pagado > 0));
             $('#ncDevMedio').prop('required', factura.pagado > 0).trigger('change');
             pintarLineas();
+            proponerGlosa(factura.glosa);
             $('#modalNotaCredito').modal('show');
         }, 'json');
-    });
+    }
+    $(document).on('click', '.btnNotaCredito', function () { abrirNota($(this).data('id')); });
+    // Enlace desde Cartera: historial_facturas.php?nota=ID
+    const pedida = new URLSearchParams(location.search).get('nota');
+    if (pedida) {
+        history.replaceState(null, '', 'historial_facturas.php');
+        abrirNota(pedida);
+    }
 
     // Anulación (concepto 2) siempre es total
     $('#ncConcepto').on('change', function () {

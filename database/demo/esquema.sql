@@ -1,4 +1,4 @@
--- Estructura completa de Medical Creations (migraciones 001 a 020 incluidas) para el ambiente de DEMOSTRACIÓN.
+-- Estructura completa de Medical Creations (migraciones 001 a 021 incluidas) para el ambiente de DEMOSTRACIÓN.
 -- Generado desde la base de pruebas; la carga scripts/demo/crear_demo.php. No contiene datos de personas.
 
 
@@ -347,7 +347,6 @@ CREATE TABLE `eps` (
   `estado` tinyint(1) DEFAULT 1 COMMENT '1 = Activa, 0 = Inactiva',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `codigo_minsalud` (`codigo_minsalud`),
   UNIQUE KEY `unique_codigo_por_clinica` (`clinica_id`,`codigo_minsalud`),
   CONSTRAINT `fk_eps_clinica` FOREIGN KEY (`clinica_id`) REFERENCES `clientes_clinicas` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -845,6 +844,7 @@ CREATE TABLE `notas_credito` (
   `clinica_id` int(11) NOT NULL,
   `centro_id` int(11) NOT NULL,
   `factura_id` int(11) NOT NULL,
+  `glosa_id` int(11) DEFAULT NULL,
   `numero_nota` varchar(50) NOT NULL,
   `consecutivo` int(11) NOT NULL,
   `concepto` tinyint(1) NOT NULL,
@@ -858,6 +858,7 @@ CREATE TABLE `notas_credito` (
   `cufe` varchar(150) DEFAULT NULL,
   `estado_dian` varchar(20) NOT NULL DEFAULT 'pendiente',
   PRIMARY KEY (`id`),
+  KEY `idx_nota_glosa` (`glosa_id`),
   UNIQUE KEY `uq_nota_sede` (`centro_id`,`numero_nota`),
   KEY `idx_factura` (`factura_id`),
   CONSTRAINT `fk_nc_centro` FOREIGN KEY (`centro_id`) REFERENCES `centros_medicos` (`id`),
@@ -1146,6 +1147,103 @@ CREATE TABLE avisos_cita (
   KEY idx_avisocita_cita (cita_id),
   KEY idx_avisocita_estado (estado, creado),
   CONSTRAINT fk_avisocita_cita FOREIGN KEY (cita_id) REFERENCES citas_medicas (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE radicaciones (
+  id INT NOT NULL AUTO_INCREMENT,
+  clinica_id INT NOT NULL,
+  centro_id INT NOT NULL,
+  eps_id INT NOT NULL,
+  consecutivo INT NOT NULL,
+  estado ENUM('preparada','radicada','anulada') NOT NULL DEFAULT 'preparada',
+  numero_radicado VARCHAR(60) NULL,
+  fecha_radicacion DATE NULL,
+  observaciones VARCHAR(500) NULL,
+  usuario_id INT NOT NULL,
+  creada DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_radicacion (centro_id, consecutivo),
+  KEY idx_radicacion_eps (clinica_id, eps_id),
+  CONSTRAINT fk_radicacion_centro FOREIGN KEY (centro_id) REFERENCES centros_medicos (id),
+  CONSTRAINT fk_radicacion_eps FOREIGN KEY (eps_id) REFERENCES eps (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE radicacion_facturas (
+  id INT NOT NULL AUTO_INCREMENT,
+  radicacion_id INT NOT NULL,
+  factura_id INT NOT NULL,
+  valor DECIMAL(12,2) NOT NULL,
+  activa TINYINT(1) NULL DEFAULT 1,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_factura_radicada (factura_id, activa),
+  KEY idx_radfac_radicacion (radicacion_id),
+  CONSTRAINT fk_radfac_radicacion FOREIGN KEY (radicacion_id) REFERENCES radicaciones (id) ON DELETE CASCADE,
+  CONSTRAINT fk_radfac_factura FOREIGN KEY (factura_id) REFERENCES facturas (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE glosas (
+  id INT NOT NULL AUTO_INCREMENT,
+  clinica_id INT NOT NULL,
+  factura_id INT NOT NULL,
+  radicacion_id INT NOT NULL,
+  tipo ENUM('devolucion','glosa') NOT NULL,
+  numero_registro VARCHAR(60) NULL,
+  fecha_recepcion DATE NOT NULL,
+  estado ENUM('pendiente','respondida','ratificada','cerrada','anulada') NOT NULL DEFAULT 'pendiente',
+  fecha_respuesta DATE NULL,
+  fecha_decision DATE NULL,
+  fecha_conciliacion DATE NULL,
+  acta_conciliacion VARCHAR(500) NULL,
+  usuario_id INT NOT NULL,
+  creada DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_glosa_factura (factura_id),
+  KEY idx_glosa_lista (clinica_id, estado),
+  CONSTRAINT fk_glosa_factura FOREIGN KEY (factura_id) REFERENCES facturas (id),
+  CONSTRAINT fk_glosa_radicacion FOREIGN KEY (radicacion_id) REFERENCES radicaciones (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE glosa_items (
+  id INT NOT NULL AUTO_INCREMENT,
+  glosa_id INT NOT NULL,
+  factura_detalle_id INT NULL,
+  codigo CHAR(6) NOT NULL,
+  valor DECIMAL(12,2) NOT NULL,
+  detalle VARCHAR(1000) NULL,
+  codigo_respuesta CHAR(6) NULL,
+  valor_aceptado DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  justificacion VARCHAR(2000) NULL,
+  valor_levantado DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  valor_conciliado DECIMAL(12,2) NOT NULL DEFAULT 0.00 COMMENT 'Lo que la clínica acepta en la conciliación',
+  PRIMARY KEY (id),
+  KEY idx_glosaitem_glosa (glosa_id),
+  CONSTRAINT fk_glosaitem_glosa FOREIGN KEY (glosa_id) REFERENCES glosas (id) ON DELETE CASCADE,
+  CONSTRAINT fk_glosaitem_detalle FOREIGN KEY (factura_detalle_id) REFERENCES factura_detalles (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE pagos_eps (
+  id INT NOT NULL AUTO_INCREMENT,
+  clinica_id INT NOT NULL,
+  centro_id INT NULL COMMENT 'NULL: pago de varias sedes',
+  eps_id INT NOT NULL,
+  fecha DATE NOT NULL,
+  valor DECIMAL(14,2) NOT NULL COMMENT 'Lo que entró al banco',
+  retenciones DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+  referencia VARCHAR(80) NOT NULL,
+  observaciones VARCHAR(500) NULL,
+  anulado TINYINT(1) NOT NULL DEFAULT 0,
+  motivo_anulacion VARCHAR(500) NULL,
+  usuario_id INT NOT NULL,
+  creado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_pagoeps_lista (clinica_id, eps_id, fecha),
+  CONSTRAINT fk_pagoeps_eps FOREIGN KEY (eps_id) REFERENCES eps (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE pagos_eps_facturas (
+  id INT NOT NULL AUTO_INCREMENT,
+  pago_id INT NOT NULL,
+  factura_id INT NOT NULL,
+  valor DECIMAL(12,2) NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_pagofac_pago (pago_id),
+  KEY idx_pagofac_factura (factura_id),
+  CONSTRAINT fk_pagofac_pago FOREIGN KEY (pago_id) REFERENCES pagos_eps (id) ON DELETE CASCADE,
+  CONSTRAINT fk_pagofac_factura FOREIGN KEY (factura_id) REFERENCES facturas (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE clinica_roles (
   clinica_id INT NOT NULL,

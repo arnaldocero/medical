@@ -274,7 +274,7 @@ if ($nombreUsuario === '') {
         <?php endif; ?>
 
         <!-- CATEGORÍA: ÁREA FINANCIERA -->
-        <?php if (tienePermiso('financiero.eps') || tienePermiso('financiero.manuales') || tienePermiso('financiero.contratos') || tienePermiso('financiero.dian') || tienePermiso('financiero.facturar') || tienePermiso('financiero.historial') || tienePermiso('financiero.rips') || tienePermiso('financiero.facturacion_electronica')): ?>
+        <?php if (tienePermiso('financiero.eps') || tienePermiso('financiero.manuales') || tienePermiso('financiero.contratos') || tienePermiso('financiero.dian') || tienePermiso('financiero.facturar') || tienePermiso('financiero.historial') || tienePermiso('financiero.cartera') || tienePermiso('financiero.rips') || tienePermiso('financiero.facturacion_electronica')): ?>
         <li class="nav-item has-treeview">
           <a href="#" class="nav-link">
             <i class="nav-icon fas fa-file-invoice-dollar"></i>
@@ -334,6 +334,15 @@ if ($nombreUsuario === '') {
               <a href="historial_facturas.php" class="nav-link">
                 <i class="fas fa-history nav-icon"></i>
                 <p>Historial Facturas</p>
+              </a>
+            </li>
+            <?php endif; ?>
+
+            <?php if (tienePermiso('financiero.cartera')): ?>
+            <li class="nav-item">
+              <a href="cartera.php" class="nav-link">
+                <i class="fas fa-hand-holding-usd nav-icon text-success"></i>
+                <p>Cartera EPS y Glosas</p>
               </a>
             </li>
             <?php endif; ?>

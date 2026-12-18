@@ -155,6 +155,10 @@ include 'layout/sidebar.php';
                         La factura no se borra: la nota crédito la referencia y descuenta su valor. Con <strong>anulación</strong> se acredita todo el saldo.
                         Una nota emitida no se puede modificar.
                     </div>
+                    <div class="custom-control custom-checkbox mb-3" id="ncGlosaBloque" hidden>
+                        <input type="checkbox" class="custom-control-input" id="ncGlosa" name="glosa_id">
+                        <label class="custom-control-label" for="ncGlosa" id="ncGlosaTexto"></label>
+                    </div>
                     <div class="row">
                         <div class="col-md-5 form-group">
                             <label>Concepto (DIAN) <span class="text-danger">*</span></label>

@@ -10,6 +10,7 @@ requerirPermisoAJAX('financiero.notas_credito');
 require_once '../config/db.php';
 require_once '../config/facturacion_electronica.php';
 require_once '../config/caja.php';
+require_once '../config/cartera.php';
 header('Content-Type: application/json; charset=utf-8');
 
 const CONCEPTOS_NC = [
@@ -68,6 +69,7 @@ try {
             $factura = facturaConSaldos($pdo, $_POST['factura_id'] ?? 0, $clinica_id);
             if ($factura) {
                 $factura['pagado'] = cajaActiva() ? dineroDelPaciente($pdo, $factura, $factura['saldo']) : 0;
+                $factura['glosa'] = $factura['contrato_id'] ? glosaPorAcreditar($pdo, (int) $factura['id']) : null;
             }
             echo json_encode($factura ? ['status' => 'success', 'factura' => $factura, 'conceptos' => CONCEPTOS_NC]
                                       : ['status' => 'error', 'message' => 'Factura no encontrada.'], JSON_UNESCAPED_UNICODE);
@@ -109,6 +111,12 @@ try {
                 $pdo->rollBack();
                 echo json_encode(['status' => 'warning', 'message' => "La factura {$factura['numero_factura']} ya no tiene saldo: está anulada o acreditada por completo."]);
                 exit();
+            }
+
+            // Glosa aceptada que se acredita con esta nota (cartera.php)
+            $glosa = intval($_POST['glosa_id'] ?? 0) ? glosaPorAcreditar($pdo, (int) $factura['id']) : null;
+            if (intval($_POST['glosa_id'] ?? 0) !== intval($glosa['id'] ?? 0)) {
+                throw new Exception('La glosa ya tiene su nota crédito. Vuelva a abrir la ventana.');
             }
 
             // Líneas de la nota
@@ -166,9 +174,9 @@ try {
             $consecutivo = (int) $stmt->fetchColumn();
             $numero = $prefijo . '-' . $consecutivo;
 
-            $pdo->prepare("INSERT INTO notas_credito (clinica_id, centro_id, factura_id, numero_nota, consecutivo, concepto, tipo, motivo, subtotal, total, usuario_id)
-                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-                ->execute([$clinica_id, $factura['centro_id'], $factura['id'], $numero, $consecutivo, $concepto, $tipo, $motivo, $total, $total, $_SESSION['id']]);
+            $pdo->prepare("INSERT INTO notas_credito (clinica_id, centro_id, factura_id, glosa_id, numero_nota, consecutivo, concepto, tipo, motivo, subtotal, total, usuario_id)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                ->execute([$clinica_id, $factura['centro_id'], $factura['id'], $glosa['id'] ?? null, $numero, $consecutivo, $concepto, $tipo, $motivo, $total, $total, $_SESSION['id']]);
             $notaId = (int) $pdo->lastInsertId();
             $stmtDet = $pdo->prepare("INSERT INTO notas_credito_detalles (nota_id, factura_detalle_id, servicio_id, cantidad, valor_unitario, valor_total) VALUES (?, ?, ?, ?, ?, ?)");
             foreach ($lineasNota as $n) {
@@ -187,7 +195,7 @@ try {
                 "Emitió la nota crédito $numero por $" . number_format($total, 0, ',', '.') . " a la factura {$factura['numero_factura']} (" . CONCEPTOS_NC[$concepto] . ")",
                 ['factura' => $factura['numero_factura'], 'estado' => $factura['estado'], 'saldo' => $factura['saldo']],
                 ['factura' => $factura['numero_factura'], 'estado' => $estadoFactura, 'saldo' => $saldoFinal, 'nota' => $numero,
-                 'concepto' => $concepto, 'tipo' => $tipo, 'motivo' => $motivo, 'devuelto' => $valorDevuelto, 'medio_devolucion' => $valorDevuelto ? $devolucion : null,
+                 'concepto' => $concepto, 'tipo' => $tipo, 'motivo' => $motivo, 'glosa' => $glosa['id'] ?? null, 'devuelto' => $valorDevuelto, 'medio_devolucion' => $valorDevuelto ? $devolucion : null,
                  'lineas' => array_map(fn($n) => ['servicio' => $n['linea']['codigo_cups'], 'cantidad' => $n['cantidad'], 'valor' => $n['valor']], $lineasNota)]);
 
             // Envío automático a la DIAN si la sede tiene proveedor tecnológico (requiere la factura ya aceptada)

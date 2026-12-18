@@ -11,7 +11,7 @@
 
 /** Módulos que se pueden apagar y los permisos que controlan. */
 const CLINICA_MODULOS = [
-    'eps'                 => ['nombre' => 'EPS, contratos y manuales tarifarios', 'permisos' => ['financiero.eps', 'financiero.contratos', 'financiero.manuales']],
+    'eps'                 => ['nombre' => 'EPS, contratos y manuales tarifarios', 'permisos' => ['financiero.eps', 'financiero.contratos', 'financiero.manuales', 'financiero.cartera']],
     'particular'          => ['nombre' => 'Caja particular (cobrar antes de atender)', 'permisos' => ['particular.admision']],
     'caja'                => ['nombre' => 'Arqueo de caja (abrir caja para poder cobrar)', 'permisos' => ['caja.supervisar']],
     'avisos_citas'        => ['nombre' => 'Avisos de citas al paciente por correo', 'permisos' => []],
