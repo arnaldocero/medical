@@ -120,6 +120,27 @@ $edad = $hoy->diff($cumpleanos)->y;
                 </div>
             </div>
 
+            <?php
+            require_once 'config/consentimientos.php';
+            $stmt = $pdo->prepare(sqlConsentimiento() . " WHERE c.paciente_id = ? AND c.estado <> 'anulado' AND " . sqlConsentimientoVisible() . ' ORDER BY c.id DESC');
+            $stmt->execute([$paciente['id']]);
+            $consentimientos = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            if ($consentimientos): ?>
+            <div class="card card-outline card-success shadow-sm">
+                <div class="card-header"><h3 class="card-title"><i class="fas fa-signature text-success"></i> Consentimientos informados</h3></div>
+                <div class="card-body p-0"><div class="table-responsive"><table class="table table-sm m-0">
+                    <thead><tr><th>Fecha</th><th>Documento</th><th>Profesional</th><th>Estado</th><th></th></tr></thead>
+                    <tbody>
+                    <?php foreach ($consentimientos as $cs): $est = ESTADOS_CONSENTIMIENTO[$cs['estado']]; ?>
+                        <tr><td><?= date('d/m/Y', strtotime($cs['creado'])) ?></td><td><?= htmlspecialchars($cs['titulo']) ?></td><td><?= htmlspecialchars($cs['medico']) ?></td>
+                            <td><span class="badge badge-<?= $est[1] ?>"><?= $est[0] ?></span></td>
+                            <td class="text-center"><a class="btn btn-sm btn-info" target="_blank" href="consentimiento_pdf.php?ver=1&id=<?= (int) $cs['id'] ?>">Ver</a></td></tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table></div></div>
+            </div>
+            <?php endif; ?>
+
             <div class="card shadow-sm">
                 <div class="card-header bg-dark">
                     <h3 class="card-title"><i class="fas fa-history"></i> Archivos y Documentos Almacenados</h3>

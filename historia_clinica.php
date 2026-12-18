@@ -212,6 +212,11 @@ $campos_formato  = $formato['campos'];
                     <?php endif; ?>
                 </div>
                 <div class="col-sm-6 text-right">
+                    <?php if (tienePermiso('consentimientos.gestionar')): ?>
+                    <a href="consentimientos.php?cita=<?= intval($cita_id) ?>" target="_blank" class="btn btn-outline-success shadow-sm" title="Se abre en otra pestaña: no pierde lo que lleva escrito">
+                        <i class="fas fa-signature"></i> Consentimiento
+                    </a>
+                    <?php endif; ?>
                     <a href="panel_medico.php" class="btn btn-secondary shadow-sm">
                         <i class="fas fa-arrow-left"></i> Salir sin guardar
                     </a>

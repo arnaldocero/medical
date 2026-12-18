@@ -112,6 +112,9 @@ if (count($citas) === 0) {
                                 </button>
                             <?php endif; ?>
 
+                            <?php if ($c['estado'] !== 'Cancelada' && tienePermiso('consentimientos.gestionar')): ?>
+                                <a class="btn btn-outline-success btn-sm" href="consentimientos.php?cita=<?= $c['id'] ?>"><i class="fas fa-signature"></i> Consentimiento</a>
+                            <?php endif; ?>
                             <?php if (in_array($c['estado'], ['Asignada', 'En Sala'], true)): ?>
                                 <button type="button" class="btn btn-outline-primary btn-sm btnReprogramarCita" data-id="<?= $c['id'] ?>">
                                     <i class="far fa-calendar-alt"></i> Reprogramar

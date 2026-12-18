@@ -179,7 +179,7 @@ if ($nombreUsuario === '') {
         <?php endif; ?>
 
         <!-- CATEGORÍA: ATENCIÓN MÉDICA -->
-        <?php if (tienePermiso('citas.agendar') || tienePermiso('citas.express') || tienePermiso('citas.estados') || tienePermiso('sala.espera') || tienePermiso('medico.panel') || tienePermiso('agenda.oferta') || tienePermiso('servicios.cups') || tienePermiso('diagnosticos.cie10') || tienePermiso('formatos.administrar')): ?>
+        <?php if (tienePermiso('consentimientos.gestionar') || tienePermiso('citas.agendar') || tienePermiso('citas.express') || tienePermiso('citas.estados') || tienePermiso('sala.espera') || tienePermiso('medico.panel') || tienePermiso('agenda.oferta') || tienePermiso('servicios.cups') || tienePermiso('diagnosticos.cie10') || tienePermiso('formatos.administrar')): ?>
         <li class="nav-item has-treeview"> 
           <a href="#" class="nav-link">
             <i class="nav-icon fas fa-notes-medical"></i>
@@ -257,6 +257,15 @@ if ($nombreUsuario === '') {
               <a href="diagnosticos.php" class="nav-link">
                 <i class="fas fa-stethoscope nav-icon"></i>
                 <p>Gestión Diagnósticos</p>
+              </a>
+            </li>
+            <?php endif; ?>
+
+            <?php if (tienePermiso('consentimientos.gestionar')): ?>
+            <li class="nav-item">
+              <a href="consentimientos.php" class="nav-link">
+                <i class="fas fa-signature nav-icon text-success"></i>
+                <p>Consentimientos</p>
               </a>
             </li>
             <?php endif; ?>

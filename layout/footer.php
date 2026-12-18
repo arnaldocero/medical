@@ -71,5 +71,7 @@ if (!function_exists('versionArchivo')) {
 <script src="<?= versionArchivo('dist/js/formatos.js') ?>"></script>
 <script src="<?= versionArchivo('dist/js/auditoria.js') ?>"></script>
 <script src="<?= versionArchivo('dist/js/notas_credito.js') ?>"></script>
+<script src="<?= versionArchivo('dist/js/firma.js') ?>"></script>
+<script src="<?= versionArchivo('dist/js/consentimientos.js') ?>"></script>
 </body>
 </html>
