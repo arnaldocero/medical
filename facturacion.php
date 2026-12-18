@@ -6,6 +6,7 @@ protegerPagina('financiero.facturar');
 if (!isset($_SESSION['id']) || !isset($_SESSION['clinica'])) { header("Location: login.php"); exit(); }
 
 require_once 'config/db.php';
+require_once 'config/caja.php';
 $clinica_id = intval($_SESSION['clinica']);
 
 // Precarga de Pacientes de la clínica filtrando estructuralmente por rol_id = 5
@@ -47,6 +48,7 @@ include 'layout/sidebar.php';
     </section>
 
     <section class="content">
+        <?= htmlAvisoCaja($pdo, sedeActual(), 'facturacion.php') ?>
         <div class="row">
             <!-- BLOQUE IZQUIERDO: SELECCIÓN DE ENTORNO Y DATOS DIAN -->
             <div class="col-md-4">
@@ -120,6 +122,12 @@ include 'layout/sidebar.php';
                                     <input type="number" id="valor_recaudo" class="form-control" min="0" step="1" value="0">
                                 </div>
                                 <div class="form-group col-6">
+                                    <label for="metodo_recaudo">¿Cómo lo pagó?</label>
+                                    <select id="metodo_recaudo" class="form-control">
+                                        <?php foreach (MEDIOS_CAJA as $k => $n): ?><option value="<?= $k ?>"><?= $n ?></option><?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="form-group col-12">
                                     <label>Nº recibo / factura</label>
                                     <input type="text" id="num_doc_recaudo" class="form-control" maxlength="30">
                                 </div>

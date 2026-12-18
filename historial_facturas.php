@@ -184,6 +184,23 @@ include 'layout/sidebar.php';
                         <tbody id="ncLineas"></tbody>
                         <tfoot><tr><th colspan="5" class="text-right">Total de la nota</th><th id="ncTotal" class="text-right">$ 0</th></tr></tfoot>
                     </table>
+                    <div class="form-row" id="ncDevolucion" hidden>
+                        <div class="col-md-7 form-group">
+                            <label for="ncDevMedio">¿Devuelve dinero al paciente? <span class="text-danger">*</span></label>
+                            <select name="devolucion" id="ncDevMedio" class="form-control">
+                                <option value="">Seleccione...</option>
+                                <option value="NO">No se devuelve dinero</option>
+                                <option value="EFECTIVO">Sí, en efectivo</option>
+                                <option value="TARJETA">Sí, a la tarjeta</option>
+                                <option value="TRANSFERENCIA">Sí, por transferencia</option>
+                            </select>
+                            <small class="text-muted">Se descuenta de su caja. Si va a facturar de nuevo con ese mismo dinero, elija también el medio en que se pagó: el cobro nuevo lo compensa.</small>
+                        </div>
+                        <div class="col-md-5 form-group" id="ncDevBloqueValor" hidden>
+                            <label for="ncDevValor">Valor devuelto</label>
+                            <input type="number" name="devolucion_valor" id="ncDevValor" class="form-control" min="1" step="0.01">
+                        </div>
+                    </div>
                     <div id="ncNotasPrevias"></div>
                 </div>
                 <div class="modal-footer">

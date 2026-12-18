@@ -11,6 +11,7 @@ requerirPermisoAJAX('particular.admision');
 require_once '../config/db.php';
 require_once '../config/rips.php';
 require_once '../config/facturacion.php';
+require_once '../config/caja.php';
 require_once '../config/facturacion_electronica.php';
 
 $action = $_REQUEST['action'] ?? '';
@@ -95,6 +96,7 @@ try {
         }
 
         $pdo->beginTransaction();
+        $caja = exigirCajaAbierta($pdo, $centro_id);
         $hoy = date('Y-m-d');
         if ($modo === 'ahora') {
             // Atención inmediata: se crea la cita de una vez, con el paciente ya en sala
@@ -137,6 +139,7 @@ try {
             throw new Exception('El efectivo recibido ($' . number_format($recibido, 0, ',', '.') . ') no alcanza para el total ($' . number_format($emitida['total'], 0, ',', '.') . ').');
         }
         $pdo->prepare("UPDATE citas_medicas SET valor_cita = ? WHERE id = ?")->execute([$emitida['total'], $citaId]);
+        registrarMovimientoCaja($pdo, $caja, 'cobro', $metodo, $emitida['total'], "Factura {$emitida['numero']}", $emitida['id']);
         $pdo->commit();
 
         auditar($pdo, 'factura', 'emitir', $emitida['id'], "Cobró al particular la factura {$emitida['numero']} por $" . number_format($emitida['total'], 0, ',', '.') . " (" . METODOS_PAGO_PARTICULAR[$metodo] . ")",

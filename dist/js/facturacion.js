@@ -263,6 +263,7 @@ $(document).ready(function () {
                         metodo_pago: $('#metodo_pago').val(),
                         concepto_recaudo: $('#concepto_recaudo').val(),
                         valor_recaudo: $('#valor_recaudo').val(),
+                        metodo_recaudo: $('#metodo_recaudo').val(),
                         num_doc_recaudo: $('#num_doc_recaudo').val(),
                         detalles: itemsFactura.map(i => ({
                             servicio_id: i.servicio_id, cantidad: i.cantidad, cita_id: i.cita_id, num_autorizacion: i.num_autorizacion

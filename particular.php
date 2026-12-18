@@ -7,6 +7,7 @@ require_once 'config/db.php';
 require_once 'config/roles.php';
 require_once 'config/rips.php';
 require_once 'config/facturacion.php';
+require_once 'config/caja.php';
 
 $clinica_id = intval($_SESSION['clinica']);
 $sede = sedeActual();
@@ -48,6 +49,7 @@ include 'layout/sidebar.php';
             <?php elseif (!$resolucion): ?>
                 <div class="alert alert-danger">La sede no tiene una resolución DIAN activa. Configúrela en Área financiera › Resoluciones DIAN para poder facturar.</div>
             <?php else: ?>
+            <?= htmlAvisoCaja($pdo, $sede, 'particular.php') ?>
             <div class="row">
                 <!-- COBRO -->
                 <div class="col-lg-5">

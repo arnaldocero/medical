@@ -9,6 +9,7 @@ require_once __DIR__ . '/../config/security.php';
 requerirPermisoAJAX('financiero.notas_credito');
 require_once '../config/db.php';
 require_once '../config/facturacion_electronica.php';
+require_once '../config/caja.php';
 header('Content-Type: application/json; charset=utf-8');
 
 const CONCEPTOS_NC = [
@@ -65,6 +66,9 @@ try {
 
         case 'factura':
             $factura = facturaConSaldos($pdo, $_POST['factura_id'] ?? 0, $clinica_id);
+            if ($factura) {
+                $factura['pagado'] = cajaActiva() ? dineroDelPaciente($pdo, $factura, $factura['saldo']) : 0;
+            }
             echo json_encode($factura ? ['status' => 'success', 'factura' => $factura, 'conceptos' => CONCEPTOS_NC]
                                       : ['status' => 'error', 'message' => 'Factura no encontrada.'], JSON_UNESCAPED_UNICODE);
             break;
@@ -134,6 +138,26 @@ try {
                 exit();
             }
 
+            // Dinero que se devuelve al paciente: sale de la caja de quien emite la nota
+            $pagado = cajaActiva() ? dineroDelPaciente($pdo, $factura, $factura['saldo']) : 0;
+            $devolucion = $_POST['devolucion'] ?? '';
+            $valorDevuelto = 0.0;
+            $caja = null;
+            if ($pagado > 0) {
+                if ($devolucion !== 'NO' && !isset(MEDIOS_CAJA[$devolucion])) {
+                    throw new Exception('Indique si devolvió dinero al paciente y por qué medio.');
+                }
+                if ($devolucion !== 'NO') {
+                    // Al particular no se le devuelve más de lo que deja de deber; a una EPS, como mucho el pago moderador
+                    $maximo = $factura['contrato_id'] ? min($pagado, $total) : max(0, round($pagado - ($factura['saldo'] - $total), 2));
+                    $valorDevuelto = round((float) ($_POST['devolucion_valor'] ?? 0), 2);
+                    if ($valorDevuelto <= 0 || $valorDevuelto > $maximo) {
+                        throw new Exception('El valor devuelto debe ser mayor que cero y hasta ' . pesosCaja($maximo) . '.');
+                    }
+                    $caja = exigirCajaAbierta($pdo, (int) $factura['centro_id']);
+                }
+            }
+
             // Consecutivo de notas de la sede: NC + prefijo de la resolución de la factura (ej. NCFAC-1, NCPRA-1)
             $pdo->prepare("SELECT id FROM centros_medicos WHERE id = ? FOR UPDATE")->execute([$factura['centro_id']]);
             $prefijo = 'NC' . (string) $pdo->query("SELECT prefijo FROM dian_resoluciones WHERE id = " . intval($factura['dian_resolucion_id']))->fetchColumn();
@@ -151,6 +175,8 @@ try {
                 $stmtDet->execute([$notaId, $n['linea']['id'], $n['linea']['servicio_id'], $n['cantidad'], $n['linea']['valor_unitario'], $n['valor']]);
             }
 
+            registrarMovimientoCaja($pdo, $caja, 'devolucion', $devolucion, $valorDevuelto, "Devolución, nota $numero de la factura {$factura['numero_factura']}", (int) $factura['id'], $notaId);
+
             // Estado de la factura según el saldo que queda
             $saldoFinal = round($factura['saldo'] - $total, 2);
             $estadoFactura = $saldoFinal <= 0 ? 'ANULADA' : 'NOTA PARCIAL';
@@ -161,7 +187,7 @@ try {
                 "Emitió la nota crédito $numero por $" . number_format($total, 0, ',', '.') . " a la factura {$factura['numero_factura']} (" . CONCEPTOS_NC[$concepto] . ")",
                 ['factura' => $factura['numero_factura'], 'estado' => $factura['estado'], 'saldo' => $factura['saldo']],
                 ['factura' => $factura['numero_factura'], 'estado' => $estadoFactura, 'saldo' => $saldoFinal, 'nota' => $numero,
-                 'concepto' => $concepto, 'tipo' => $tipo, 'motivo' => $motivo,
+                 'concepto' => $concepto, 'tipo' => $tipo, 'motivo' => $motivo, 'devuelto' => $valorDevuelto, 'medio_devolucion' => $valorDevuelto ? $devolucion : null,
                  'lineas' => array_map(fn($n) => ['servicio' => $n['linea']['codigo_cups'], 'cantidad' => $n['cantidad'], 'valor' => $n['valor']], $lineasNota)]);
 
             // Envío automático a la DIAN si la sede tiene proveedor tecnológico (requiere la factura ya aceptada)

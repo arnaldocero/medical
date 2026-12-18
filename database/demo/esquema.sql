@@ -1,4 +1,4 @@
--- Estructura completa de Medical Creations (migraciones 001 a 017 incluidas) para el ambiente de DEMOSTRACIÓN.
+-- Estructura completa de Medical Creations (migraciones 001 a 018 incluidas) para el ambiente de DEMOSTRACIÓN.
 -- Generado desde la base de pruebas; la carga scripts/demo/crear_demo.php. No contiene datos de personas.
 
 
@@ -1076,6 +1076,43 @@ CREATE TABLE `roles_clinicas` (
   PRIMARY KEY (`id`),
   KEY `idx_rol_clinica` (`clinica_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+CREATE TABLE cajas (
+  id INT NOT NULL AUTO_INCREMENT,
+  clinica_id INT NOT NULL,
+  centro_id INT NOT NULL,
+  usuario_id INT NOT NULL,
+  abierta TINYINT(1) NULL DEFAULT 1,
+  fecha_apertura DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  base DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  fecha_cierre DATETIME NULL,
+  cerrada_por INT NULL,
+  esperado_efectivo DECIMAL(12,2) NULL,
+  esperado_tarjeta DECIMAL(12,2) NULL,
+  esperado_transferencia DECIMAL(12,2) NULL,
+  contado_efectivo DECIMAL(12,2) NULL,
+  contado_tarjeta DECIMAL(12,2) NULL,
+  contado_transferencia DECIMAL(12,2) NULL,
+  observaciones VARCHAR(500) NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_caja_abierta (usuario_id, centro_id, abierta),
+  KEY idx_caja_lista (clinica_id, centro_id, fecha_apertura),
+  CONSTRAINT fk_caja_clinica FOREIGN KEY (clinica_id) REFERENCES clientes_clinicas (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE caja_movimientos (
+  id INT NOT NULL AUTO_INCREMENT,
+  caja_id INT NOT NULL,
+  tipo ENUM('cobro','devolucion','entrada','salida') NOT NULL,
+  medio ENUM('EFECTIVO','TARJETA','TRANSFERENCIA') NOT NULL,
+  valor DECIMAL(12,2) NOT NULL,
+  factura_id INT NULL,
+  nota_id INT NULL,
+  concepto VARCHAR(200) NOT NULL,
+  fecha DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_cajamov_caja (caja_id),
+  KEY idx_cajamov_factura (factura_id),
+  CONSTRAINT fk_cajamov_caja FOREIGN KEY (caja_id) REFERENCES cajas (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE clinica_roles (
   clinica_id INT NOT NULL,
   rol_id INT NOT NULL,

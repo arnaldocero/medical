@@ -15,6 +15,7 @@ if (!isset($_SESSION['id']) || !isset($_SESSION['clinica'])) {
 require_once '../config/db.php';
 require_once '../config/facturacion_electronica.php';
 require_once '../config/facturacion.php';
+require_once '../config/caja.php';
 $action = $_POST['action'] ?? '';
 $clinica_id = intval($_SESSION['clinica']);
 
@@ -107,6 +108,18 @@ try {
             exit();
         }
 
+        if (!isset(MEDIOS_CAJA[$metodo_pago]) && $metodo_pago !== 'CREDITO_EPS') {
+            echo json_encode(["status" => "warning", "message" => "Método de pago no válido."]);
+            exit();
+        }
+        // Dinero que recibe la caja: del particular, el total; a una EPS, solo el pago moderador y con su propio medio
+        $medio_caja = $contrato_id ? ($_POST['metodo_recaudo'] ?? $metodo_pago) : $metodo_pago;
+        $recibe_dinero = $contrato_id ? $valor_recaudo > 0 : $metodo_pago !== 'CREDITO_EPS';
+        if ($recibe_dinero && !isset(MEDIOS_CAJA[$medio_caja])) {
+            echo json_encode(["status" => "warning", "message" => "Indique cómo pagó el paciente el pago moderador."]);
+            exit();
+        }
+
         if ($paciente_id === 0 || empty($detalles)) {
             echo json_encode(["status" => "warning", "message" => "Datos de facturación incompletos (Falta paciente o servicios)."]);
             exit();
@@ -135,9 +148,12 @@ try {
         try {
             // Emisión con la lógica común (config/facturacion.php): consecutivo DIAN, precios, citas y campos de salud
             $pdo->beginTransaction();
+            $caja = $recibe_dinero ? exigirCajaAbierta($pdo, $centro_id) : null;
             $emitida = emitirFactura($pdo, $clinica_id, $centro_id, ['paciente_id' => $paciente_id, 'dian_resolucion_id' => $dian_resolucion_id,
                 'contrato_id' => $contrato_id, 'metodo_pago' => $metodo_pago, 'detalles' => $detalles, 'concepto_recaudo' => $concepto_recaudo,
                 'valor_recaudo' => $valor_recaudo, 'num_doc_recaudo' => $num_doc_recaudo]);
+            registrarMovimientoCaja($pdo, $caja, 'cobro', $medio_caja, $contrato_id ? $valor_recaudo : $emitida['total'],
+                ($contrato_id ? 'Pago moderador, factura ' : 'Factura ') . $emitida['numero'], $emitida['id']);
             $pdo->commit();
             $factura_id = $emitida['id'];
             $numero_factura = $emitida['numero'];

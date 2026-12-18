@@ -13,6 +13,7 @@
 const CLINICA_MODULOS = [
     'eps'                 => ['nombre' => 'EPS, contratos y manuales tarifarios', 'permisos' => ['financiero.eps', 'financiero.contratos', 'financiero.manuales']],
     'particular'          => ['nombre' => 'Caja particular (cobrar antes de atender)', 'permisos' => ['particular.admision']],
+    'caja'                => ['nombre' => 'Arqueo de caja (abrir caja para poder cobrar)', 'permisos' => ['caja.supervisar']],
     'farmacia'            => ['nombre' => 'Farmacia (inventario, fórmulas y despacho)', 'permisos' => ['farmacia.medicamentos', 'farmacia.crear_formula', 'farmacia.despachar']],
     'inventario'          => ['nombre' => 'Inventario de artículos', 'permisos' => ['inventario.articulos', 'inventario.movimientos']],
     'rips'                => ['nombre' => 'RIPS en JSON', 'permisos' => ['financiero.rips']],

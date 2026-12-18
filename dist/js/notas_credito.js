@@ -15,6 +15,9 @@ $(document).ready(function () {
             $('#ncLineas .nc-valor').each(function () { total += Number($(this).val()) || 0; });
         }
         $('#ncTotal').text(pesos(total));
+        // Lo máximo que se puede devolver de lo que pagó el paciente (igual que en el servidor)
+        const maximo = factura.contrato_id ? Math.min(factura.pagado, total) : Math.max(0, factura.pagado - (factura.saldo - total));
+        $('#ncDevValor').val(maximo > 0 ? Math.round(maximo * 100) / 100 : '');
     }
 
     function pintarLineas() {
@@ -50,6 +53,8 @@ $(document).ready(function () {
                 ? '<h6 class="mt-2">Notas crédito anteriores</h6><ul class="small mb-0">' + factura.notas.map(n =>
                     `<li><strong>${esc(n.numero_nota)}</strong> · ${pesos(n.total)} · ${esc(n.concepto_texto)} · ${esc(n.fecha_emision)} · ${esc(n.emitida_por || '')}</li>`).join('') + '</ul>'
                 : '');
+            $('#ncDevolucion').prop('hidden', !(factura.pagado > 0));
+            $('#ncDevMedio').prop('required', factura.pagado > 0).trigger('change');
             pintarLineas();
             $('#modalNotaCredito').modal('show');
         }, 'json');
@@ -61,6 +66,9 @@ $(document).ready(function () {
         else { $('#ncTipo').prop('disabled', false); }
     });
     $('#ncTipo').on('change', pintarLineas);
+    $('#ncDevMedio').on('change', function () {
+        $('#ncDevBloqueValor').prop('hidden', ['', 'NO'].includes($(this).val()));
+    });
     $('#ncLineas').on('input', '.nc-valor', recalcular);
 
     $('#formNotaCredito').on('submit', function (e) {

@@ -29,6 +29,7 @@ include 'layout/sidebar.php';
             <div class="row mb-2">
                 <div class="col-sm-5"><h1><i class="fas fa-user-nurse text-info"></i> Mi asistente</h1></div>
                 <div class="col-sm-7 text-sm-right">
+                    <?php if ($asistentes && moduloActivo('caja')): ?><a href="caja.php" class="btn btn-outline-secondary"><i class="fas fa-cash-register"></i> Sus arqueos de caja</a><?php endif; ?>
                     <?php if (!$hayActivo): ?>
                         <?= htmlCupo($cupo, 'usuarios') ?>
                         <button class="btn btn-success" id="btnNuevoAsistente" <?= $puedeAgregar ? '' : 'disabled' ?>><i class="fas fa-plus"></i> Crear asistente</button>
