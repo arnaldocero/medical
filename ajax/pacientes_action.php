@@ -118,8 +118,6 @@ switch ($action) {
 
                 $nombre = trim($_POST['nombre'] ?? '');
                 $email = trim($_POST['email'] ?? '');
-                $usuario = trim($_POST['usuario'] ?? '');
-                $password = $_POST['password'] ?? '';
                 $rol_id = intval($_POST['rol_id'] ?? 5);
                 if (!esRolPaciente($rol_id)) {
                     echo json_encode(['status' => 'error', 'message' => 'Rol no válido para un paciente.']);
@@ -137,7 +135,7 @@ switch ($action) {
                 $contacto_emergencia_nombre = !empty($_POST['contacto_emergencia_nombre']) ? trim($_POST['contacto_emergencia_nombre']) : null;
                 $contacto_emergencia_telefono = !empty($_POST['contacto_emergencia_telefono']) ? trim($_POST['contacto_emergencia_telefono']) : null;
 
-                if (empty($nombre) || empty($email) || empty($usuario) || empty($password) || empty($documento) || (modoFacturacion() === 'eps' && empty($eps_id))) {
+                if (empty($nombre) || empty($documento) || (modoFacturacion() === 'eps' && empty($eps_id))) {
                     $pdo->rollBack();
                     echo json_encode(['status' => 'warning', 'message' => 'Todos los campos con (*) son obligatorios.']);
                     exit();
@@ -168,17 +166,30 @@ switch ($action) {
                     exit();
                 }
 
-                // Validar si el usuario o email ya existen
-                $stmtCheck = $pdo->prepare("SELECT id FROM usuarios_clinicas WHERE (usuario = ? OR email = ?) LIMIT 1");
-                $stmtCheck->execute([$usuario, $email]);
-                if ($stmtCheck->fetch()) {
+                // Correo opcional; puede repetirse entre pacientes (familia), pero no ser el de alguien del personal (inicio de sesión)
+                if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
                     $pdo->rollBack();
-                    echo json_encode(['status' => 'warning', 'message' => 'El nombre de usuario o correo ya existen.']);
+                    echo json_encode(['status' => 'warning', 'message' => 'El correo no es válido.']);
                     exit();
                 }
-
-                // 1. Insertar en usuarios_clinicas
-                $passHash = password_hash($password, PASSWORD_DEFAULT);
+                if ($email !== '') {
+                    $stmtCheck = $pdo->prepare("SELECT id FROM usuarios_clinicas WHERE email = ? AND rol_id NOT IN (" . listaSqlRoles(ROLES_PACIENTES) . ")  LIMIT 1");
+                    $stmtCheck->execute([$email]);
+                    if ($stmtCheck->fetch()) {
+                        $pdo->rollBack();
+                        echo json_encode(['status' => 'warning', 'message' => 'Ese correo pertenece a un usuario del personal; use otro correo para el paciente.']);
+                        exit();
+                    }
+                }
+                // 1. Usuario interno del paciente: no inicia sesión (usuario generado y clave aleatoria que nadie conoce)
+                $usuario = 'p' . preg_replace('/[^A-Za-z0-9-]/', '', $documento);
+                $stmtCheck = $pdo->prepare("SELECT COUNT(*) FROM usuarios_clinicas WHERE usuario = ?");
+                $stmtCheck->execute([$usuario]);
+                if ((int) $stmtCheck->fetchColumn() > 0) {
+                    $usuario .= '-' . random_int(100, 999);
+                }
+                $email = $email !== '' ? $email : null;
+                $passHash = password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT);
                 $sqlUser = "INSERT INTO usuarios_clinicas (clinica_id, rol_id, nombre, usuario, email, password, estado, fecha_creacion) 
                             VALUES (?, ?, ?, ?, ?, ?, ?, NOW())";
                 $stmtUser = $pdo->prepare($sqlUser);
@@ -240,8 +251,6 @@ switch ($action) {
 
                 $nombre = trim($_POST['nombre'] ?? '');
                 $email = trim($_POST['email'] ?? '');
-                $usuario = trim($_POST['usuario'] ?? '');
-                $password = $_POST['password'] ?? '';
                 $rol_id = intval($_POST['rol_id'] ?? 5);
                 if (!esRolPaciente($rol_id)) {
                     echo json_encode(['status' => 'error', 'message' => 'Rol no válido para un paciente.']);
@@ -259,6 +268,11 @@ switch ($action) {
                 $contacto_emergencia_nombre = !empty($_POST['contacto_emergencia_nombre']) ? trim($_POST['contacto_emergencia_nombre']) : null;
                 $contacto_emergencia_telefono = !empty($_POST['contacto_emergencia_telefono']) ? trim($_POST['contacto_emergencia_telefono']) : null;
 
+                if ($nombre === '' || $documento === '' || (modoFacturacion() === 'eps' && empty($eps_id))) {
+                    $pdo->rollBack();
+                    echo json_encode(['status' => 'warning', 'message' => 'Todos los campos con (*) son obligatorios.']);
+                    exit();
+                }
                 [$rips, $errorRips] = datosRipsPacientePost($pdo);
                 if ($errorRips) {
                     $pdo->rollBack();
@@ -266,14 +280,21 @@ switch ($action) {
                     exit();
                 }
 
-                // Validar credenciales duplicadas excluyendo el usuario actual
-                $stmtCheck = $pdo->prepare("SELECT id FROM usuarios_clinicas WHERE (usuario = ? OR email = ?) AND id != ? LIMIT 1");
-                $stmtCheck->execute([$usuario, $email, $idUsuario]);
-                if ($stmtCheck->fetch()) {
+                // Correo opcional; puede repetirse entre pacientes (familia), pero no ser el de alguien del personal (inicio de sesión)
+                if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
                     $pdo->rollBack();
-                    echo json_encode(['status' => 'warning', 'message' => 'El usuario o correo ya está en uso.']);
+                    echo json_encode(['status' => 'warning', 'message' => 'El correo no es válido.']);
                     exit();
                 }
+                if ($email !== '') {
+                    $stmtCheck = $pdo->prepare("SELECT id FROM usuarios_clinicas WHERE email = ? AND rol_id NOT IN (" . listaSqlRoles(ROLES_PACIENTES) . ") AND id != ? LIMIT 1");
+                    $stmtCheck->execute([$email, $idUsuario]);
+                    if ($stmtCheck->fetch()) {
+                        $pdo->rollBack();
+                        echo json_encode(['status' => 'warning', 'message' => 'Ese correo pertenece a un usuario del personal; use otro correo para el paciente.']);
+                        exit();
+                    }
+                }                $email = $email !== '' ? $email : null;
 
                 // Validar documento duplicado excluyendo el paciente actual
                 $stmtCheckDoc = $pdo->prepare("SELECT id FROM pacientes_datos WHERE documento_identidad = ? AND id != ? LIMIT 1");
@@ -284,15 +305,10 @@ switch ($action) {
                     exit();
                 }
 
-                // 1. Actualizar cuenta de usuario
-                $sqlUser = "UPDATE usuarios_clinicas SET rol_id = ?, nombre = ?, usuario = ?, email = ?, estado = ? WHERE id = ? AND clinica_id = ?";
+                // 1. Actualizar datos básicos (el usuario interno y la clave del paciente no se tocan: no inicia sesión)
+                $sqlUser = "UPDATE usuarios_clinicas SET rol_id = ?, nombre = ?, email = ?, estado = ? WHERE id = ? AND clinica_id = ?";
                 $stmtUser = $pdo->prepare($sqlUser);
-                $stmtUser->execute([$rol_id, $nombre, $usuario, $email, $estado, $idUsuario, $clinica_id]);
-
-                if (!empty($password)) {
-                    $passHash = password_hash($password, PASSWORD_DEFAULT);
-                    $pdo->prepare("UPDATE usuarios_clinicas SET password = ? WHERE id = ?")->execute([$passHash, $idUsuario]);
-                }
+                $stmtUser->execute([$rol_id, $nombre, $email, $estado, $idUsuario, $clinica_id]);
 
                 // 2. Actualizar ficha médica
                 $sqlPac = "UPDATE pacientes_datos SET 

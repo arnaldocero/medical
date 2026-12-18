@@ -129,7 +129,6 @@ try {
                                         data-uid="<?= $p['usuario_id'] ?>"
                                         data-nombre="<?= htmlspecialchars($p['nombre']) ?>" 
                                         data-email="<?= htmlspecialchars($p['email']) ?>" 
-                                        data-user="<?= htmlspecialchars($p['usuario'] ?? '') ?>"
                                         data-rol="<?= $p['rol_id'] ?>"
                                         data-estado="<?= $p['estado'] ?>"
                                         data-doc="<?= htmlspecialchars($p['documento_identidad']) ?>"
@@ -186,22 +185,14 @@ try {
                     <input type="hidden" id="idUsuarioEdit" name="idUsuario" value="">
 
                     <div class="row">
-                        <div class="col-12"><h5>Información de Cuenta de Usuario</h5><hr></div>
+                        <div class="col-12"><h5>Datos del paciente</h5><hr></div>
                         <div class="col-md-6 mb-2">
                             <label>Nombre Completo *</label>
                             <input type="text" name="nombre" class="form-control" required>
                         </div>
                         <div class="col-md-6 mb-2">
-                            <label>Email *</label>
-                            <input type="email" name="email" class="form-control" required>
-                        </div>
-                        <div class="col-md-6 mb-2">
-                            <label>Nombre de Usuario (Login) *</label>
-                            <input type="text" name="usuario" class="form-control" required>
-                        </div>
-                        <div class="col-md-6 mb-2">
-                            <label id="labelPassword">Contraseña *</label>
-                            <input type="password" name="password" id="inputPassword" class="form-control" required>
+                            <label>Correo <small class="text-muted">(opcional, para enviarle facturas y documentos)</small></label>
+                            <input type="email" name="email" class="form-control" maxlength="100">
                         </div>
                         <div class="col-md-6 mb-2">
                             <label>Tipo de Paciente (Rol) *</label>

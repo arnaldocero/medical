@@ -2,6 +2,7 @@
 session_start();
 header('Content-Type: application/json');
 require_once '../config/db.php';
+require_once '../config/roles.php';
 // Motor de seguridad + utilidades de sesión / "Recordarme"
 require_once '../config/auth.php';
 // Límite de intentos (3 fallos = bloqueo 30 min + correo de alerta)
@@ -33,7 +34,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     }
 
     // Buscamos por usuario o email y que esté ACTIVO (estado = 1)
-    $stmt = $pdo->prepare("SELECT * FROM usuarios_clinicas WHERE (usuario = ? OR email = ?) AND estado = 1 LIMIT 1");
+    // Los pacientes no inician sesión en el sistema (no tienen usuario ni contraseña propios)
+    $stmt = $pdo->prepare("SELECT * FROM usuarios_clinicas WHERE (usuario = ? OR email = ?) AND estado = 1 AND rol_id NOT IN (" . listaSqlRoles(ROLES_PACIENTES) . ") LIMIT 1");
     $stmt->execute([$userOrEmail, $userOrEmail]);
     $usuario = $stmt->fetch();
 

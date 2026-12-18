@@ -38,9 +38,6 @@ $(document).ready(function () {
         $('#modalPaciente .modal-header').removeClass('bg-warning').addClass('bg-primary');
         $('#btnGuardar').removeClass('btn-warning').addClass('btn-primary').text('Guardar Registro');
         
-        $('#inputPassword').attr('required', true).attr('placeholder', '');
-        $('#labelPassword').text('Contraseña *');
-
         $('#modalPaciente').modal('show');
     });
 
@@ -63,13 +60,9 @@ $(document).ready(function () {
         $('#modalPaciente .modal-header').removeClass('bg-primary').addClass('bg-warning');
         $('#btnGuardar').removeClass('btn-primary').addClass('btn-warning').text('Guardar Cambios');
         
-        $('#inputPassword').removeAttr('required').attr('placeholder', 'Dejar en blanco para no modificar');
-        $('#labelPassword').text('Contraseña (Opcional)');
-
         // Inyección de campos desde los data-attributes
         $('input[name="nombre"]').val($(this).data('nombre'));
         $('input[name="email"]').val($(this).data('email'));
-        $('input[name="usuario"]').val($(this).data('user'));
         $('#rol_id_paciente').val($(this).data('rol'));
         $('#estado_paciente').val($(this).data('estado'));
 

@@ -1,6 +1,7 @@
 <?php
 header('Content-Type: application/json');
 require_once '../config/db.php';
+require_once '../config/roles.php';
 require_once '../config/app.php';
 require_once '../config/correo.php';
 require_once '../config/login_seguridad.php';
@@ -23,7 +24,7 @@ $mensajeGenerico = 'Si el correo está registrado, recibirá un enlace para rest
 $respuesta = ['status' => 'success', 'message' => $mensajeGenerico];
 
 // Buscar el usuario por email
-$stmt = $pdo->prepare("SELECT id, nombre, email FROM usuarios_clinicas WHERE email = ? AND estado = 1 LIMIT 1");
+$stmt = $pdo->prepare("SELECT id, nombre, email FROM usuarios_clinicas WHERE email = ? AND estado = 1 AND rol_id NOT IN (" . listaSqlRoles(ROLES_PACIENTES) . ") LIMIT 1");
 $stmt->execute([$email]);
 $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
