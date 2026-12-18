@@ -6,6 +6,7 @@ require_once __DIR__ . '/sede.php';
  *  - Desactivado, pasado a otra clínica o convertido en paciente: la sesión termina. El asistente también la pierde si desactivan a su médico.
  *  - Contraseña cambiada (por él desde otro equipo, por el administrador o con el enlace del correo): la sesión termina.
  *  - Rol o permisos cambiados: se aplican en esta misma petición.
+ *  - Sede de trabajo quitada (o desactivada): no se atiende la petición y se le avisa, con otra sede si la tiene.
  */
 function verificarSesionActiva(PDO $pdo): void
 {
@@ -28,18 +29,31 @@ function verificarSesionActiva(PDO $pdo): void
         cerrarSesionDesactivada('login.php?asistente=1', 'Su acceso como asistente fue desactivado. Consulte con su médico.');
     }
 
-    $eraAdmin = esAdmin();
     $_SESSION['rol'] = intval($u['rol_id']);
     $_SESSION['nombre'] = $u['nombre'];
     cargarPermisosUsuario($pdo, $u['rol_id']);
-    // El Admin ve todas las sedes; al dejar de serlo solo conserva las que tenga asignadas
-    if ($eraAdmin !== esAdmin() && sedeSeleccionada()) {
-        $centro = $_SESSION['centro'];
-        olvidarSede();
-        if (!seleccionarSede($pdo, $centro)) {
-            autoseleccionarSede($pdo);
-        }
+    // Vuelve a elegir la misma sede: así también se actualiza la lista de sedes permitidas
+    if (sedeSeleccionada() && !seleccionarSede($pdo, $_SESSION['centro'])) {
+        perderSede($pdo);
     }
+}
+
+/**
+ * Ya no puede trabajar en su sede. Nunca se sigue con la petición: lo que estaba llenando para esa sede
+ * quedaría guardado en otra. Las pantallas van al inicio (o a elegir sede); las peticiones AJAX responden 401.
+ */
+function perderSede(PDO $pdo): void
+{
+    $mensaje = 'Ya no tiene acceso a ' . ($_SESSION['centro'] ? 'la sede ' . $_SESSION['centro_nombre'] : 'todas las sedes') . '.';
+    olvidarSede();
+    if (autoseleccionarSede($pdo)) {
+        $mensaje .= ' Ahora está trabajando en ' . $_SESSION['centro_nombre'] . '.';
+    }
+    if (in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), ['logout.php', 'seleccionar_sede.php'], true)) {
+        return;
+    }
+    $_SESSION['security_error'] = $mensaje;
+    responderYSalir('index.php', $mensaje);
 }
 
 /** Resumen de la contraseña guardada, para notar que cambió sin dejar su hash en la sesión. */
@@ -61,6 +75,12 @@ function cerrarSesionDesactivada(string $destino, string $mensaje): void
 {
     $_SESSION = [];
     session_destroy();
+    responderYSalir($destino, $mensaje);
+}
+
+/** Pantalla: redirige. AJAX: 401 con el destino, al que va layout/footer.php. */
+function responderYSalir(string $destino, string $mensaje): void
+{
     if (basename(dirname($_SERVER['SCRIPT_NAME'] ?? '')) === 'ajax') {
         header('Content-Type: application/json', true, 401);
         echo json_encode(['status' => 'error', 'message' => $mensaje, 'login' => $destino], JSON_UNESCAPED_UNICODE);

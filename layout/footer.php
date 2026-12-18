@@ -16,7 +16,7 @@ if (!function_exists('versionArchivo')) {
 <script>
   // CSRF: todas las peticiones AJAX envían el token de la sesión
   $.ajaxSetup({ headers: { "X-CSRF-Token": $("meta[name=csrf-token]").attr("content") } });
-  // Usuario desactivado, o con la contraseña cambiada, con la pantalla abierta: el servidor cerró su sesión (config/sesion_activa.php)
+  // Usuario desactivado, con la contraseña cambiada o sin su sede, con la pantalla abierta: el servidor cerró su sesión (config/sesion_activa.php)
   $(document).ajaxError(function (e, xhr) {
     if (xhr.status !== 401) return;
     try { const r = JSON.parse(xhr.responseText); if (r.login) location.href = r.login; } catch (err) { /* otra respuesta 401 */ }
