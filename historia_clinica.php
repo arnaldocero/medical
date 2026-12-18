@@ -12,6 +12,7 @@ require_once 'config/db.php';
 require_once 'config/rips.php';
 require_once 'config/odontograma.php';
 require_once 'config/antecedentes.php';
+require_once 'config/formulas.php';
 
 $cita_id = $_GET['cita_id'] ?? '';
 
@@ -295,6 +296,9 @@ $campos_formato  = $formato['campos'];
                             <li class="nav-item">
                                 <a class="nav-link" id="tratamiento-tab" data-toggle="pill" href="#tab-prescription" role="tab"><i class="fas fa-pills"></i> Plan / Receta Médica</a>
                             </li>
+                            <li class="nav-item">
+                                <a class="nav-link" id="ordenes-tab" data-toggle="pill" href="#tab-ordenes" role="tab"><i class="fas fa-file-medical"></i> Órdenes y remisión</a>
+                            </li>
                             <?php endif; ?>
                             <?php if ($ver_anexos): ?>
                             <li class="nav-item">
@@ -499,13 +503,9 @@ $campos_formato  = $formato['campos'];
                                             </div>
                                             <div class="card-body">
                                                 <div class="row align-items-end mb-4 bg-light p-3 rounded border" style="margin-left:0; margin-right:0;">
-                                                    <div class="col-md-6 form-group mb-0">
+                                                    <div class="col-md-8 form-group mb-0">
                                                         <label>Buscar Medicamento (Catálogo Clínico Activo)</label>
                                                         <select id="buscadorMedicamento_hc" class="form-control" style="width: 100%;"></select>
-                                                    </div>
-                                                    <div class="col-md-2 form-group mb-0">
-                                                        <label>Cantidad</label>
-                                                        <input type="number" id="tempCantidad_hc" class="form-control" min="1" value="1">
                                                     </div>
                                                     <div class="col-md-4 form-group mb-0">
                                                         <button type="button" id="btnAgregarMedicamento_hc" class="btn btn-success btn-block shadow-sm">
@@ -519,29 +519,116 @@ $campos_formato  = $formato['campos'];
                                                         <thead class="bg-gray-light">
                                                             <tr>
                                                                 <th>Medicamento</th>
-                                                                <th style="width: 110px;">Cant.</th>
-                                                                <th>Dosificación e Instrucciones Médicas *</th>
-                                                                <th style="width: 60px;" class="text-center">Acción</th>
+                                                                <th style="width: 110px;">Dosis *</th>
+                                                                <th style="width: 130px;">Vía *</th>
+                                                                <th style="width: 130px;">Frecuencia *</th>
+                                                                <th style="width: 110px;">Duración *</th>
+                                                                <th style="width: 85px;">Cant. total *</th>
+                                                                <th>Indicaciones</th>
+                                                                <th style="width: 50px;" class="text-center"></th>
                                                             </tr>
                                                         </thead>
                                                         <tbody id="cuerpoFormula_hc">
                                                             <tr id="filaVacia_hc">
-                                                                <td colspan="4" class="text-center text-muted py-3">No se han recetado medicamentos en esta consulta aún.</td>
+                                                                <td colspan="8" class="text-center text-muted py-3">No se han recetado medicamentos en esta consulta aún.</td>
                                                             </tr>
                                                         </tbody>
                                                     </table>
                                                 </div>
 
-                                                <div class="form-group mt-3">
-                                                    <label><i class="fas fa-bars-staggered"></i> Observaciones Generales de la Fórmula / Cuidados</label>
-                                                    <textarea name="observaciones_formula" class="form-control" rows="3" placeholder="Ej: Reposo por 3 días, tomar abundante líquido y alarmas..."></textarea>
+                                                <datalist id="dlFrecuencias"><option value="cada 4 horas"><option value="cada 6 horas"><option value="cada 8 horas"><option value="cada 12 horas"><option value="cada 24 horas"><option value="una vez al día"><option value="en la noche"><option value="dosis única"><option value="si hay dolor o fiebre"></datalist>
+                                                <datalist id="dlDuraciones"><option value="1 día"><option value="3 días"><option value="5 días"><option value="7 días"><option value="10 días"><option value="14 días"><option value="30 días"><option value="uso continuo"></datalist>
+                                                <div class="row mt-3">
+                                                    <div class="col-md-9 form-group">
+                                                        <label><i class="fas fa-bars-staggered"></i> Indicaciones y recomendaciones generales</label>
+                                                        <textarea name="observaciones_formula" class="form-control" rows="3" placeholder="Ej: Reposo por 3 días, tomar abundante líquido y signos de alarma..."></textarea>
+                                                    </div>
+                                                    <div class="col-md-3 form-group">
+                                                        <label>Vigencia de la fórmula</label>
+                                                        <select name="vigencia_formula" class="form-control">
+                                                            <?php foreach (VIGENCIAS_FORMULA as $dias => $txt): ?><option value="<?= $dias ?>"><?= $txt ?></option><?php endforeach; ?>
+                                                        </select>
+                                                    </div>
                                                 </div>
+                                                <small class="text-muted">La fórmula impresa lleva los datos del Decreto 780 de 2016: medicamento en denominación común, concentración y forma, vía, dosis, frecuencia, duración, cantidad total en números y letras, vigencia y firma con registro profesional.</small>
                                             </div>
                                         </div>
                                     </div>
                                 </div>
                             </div>
 
+                            <?php endif; ?>
+
+                            <?php if ($ver_formula): ?>
+                            <div class="tab-pane fade" id="tab-ordenes" role="tabpanel">
+                                <div class="card card-outline card-info shadow-sm">
+                                    <div class="card-header"><h3 class="card-title"><i class="fas fa-vials text-info"></i> Órdenes de laboratorio, imágenes y procedimientos</h3></div>
+                                    <div class="card-body">
+                                        <div class="form-row align-items-end bg-light p-2 rounded border mb-3 mx-0">
+                                            <div class="col-md-3 form-group mb-1">
+                                                <label>Tipo</label>
+                                                <select id="ordCategoria" class="form-control">
+                                                    <?php foreach (CATEGORIAS_ORDEN as $c => $txt): ?><option value="<?= $c ?>"><?= $txt ?></option><?php endforeach; ?>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-6 form-group mb-1">
+                                                <label>Examen o servicio <small class="text-muted">(busque en sus servicios o escriba)</small></label>
+                                                <select id="ordServicio" class="form-control" style="width:100%">
+                                                    <option value=""></option>
+                                                    <?php
+                                                    $stmtSrv = $pdo->prepare("SELECT codigo_cups, nombre_servicio FROM servicios WHERE clinica_id = ? AND estado = 1 ORDER BY nombre_servicio");
+                                                    $stmtSrv->execute([$_SESSION['clinica']]);
+                                                    foreach ($stmtSrv->fetchAll(PDO::FETCH_ASSOC) as $srv): ?>
+                                                        <option value="<?= htmlspecialchars($srv['codigo_cups'] . '|' . $srv['nombre_servicio']) ?>"><?= htmlspecialchars($srv['codigo_cups'] . ' - ' . $srv['nombre_servicio']) ?></option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-1 form-group mb-1">
+                                                <label>Cant.</label>
+                                                <input type="number" id="ordCantidad" class="form-control" min="1" max="99" value="1">
+                                            </div>
+                                            <div class="col-md-2 form-group mb-1">
+                                                <button type="button" id="btnAgregarOrden" class="btn btn-info btn-block"><i class="fas fa-plus-circle"></i> Agregar</button>
+                                            </div>
+                                        </div>
+                                        <table class="table table-sm table-bordered">
+                                            <thead class="bg-gray-light"><tr><th style="width:18%">Tipo</th><th style="width:110px">CUPS</th><th>Descripción</th><th style="width:70px">Cant.</th><th>Observación</th><th style="width:45px"></th></tr></thead>
+                                            <tbody id="cuerpoOrdenes"><tr class="fila-vacia"><td colspan="6" class="text-center text-muted">Sin órdenes en esta atención.</td></tr></tbody>
+                                        </table>
+                                        <small class="text-muted">Se imprime una orden por cada tipo (laboratorio, imágenes, procedimientos, otros).</small>
+                                    </div>
+                                </div>
+
+                                <div class="card card-outline card-warning shadow-sm">
+                                    <div class="card-header">
+                                        <div class="custom-control custom-switch">
+                                            <input type="checkbox" class="custom-control-input" id="chkRemitir" name="remitir" value="1">
+                                            <label class="custom-control-label font-weight-bold" for="chkRemitir"><i class="fas fa-share-square text-warning"></i> Remitir al paciente a otro servicio o especialidad</label>
+                                        </div>
+                                    </div>
+                                    <div class="card-body" id="bloqueRemision" hidden>
+                                        <div class="form-row">
+                                            <div class="col-md-8 form-group">
+                                                <label>Servicio o especialidad de destino *</label>
+                                                <input type="text" name="remision_destino" class="form-control" maxlength="150" placeholder="Ej: MEDICINA INTERNA, ORTOPEDIA, URGENCIAS, ENDODONCIA">
+                                            </div>
+                                            <div class="col-md-4 form-group">
+                                                <label>Prioridad</label>
+                                                <select name="remision_prioridad" class="form-control"><option value="NO PRIORITARIA">No prioritaria</option><option value="PRIORITARIA">Prioritaria</option></select>
+                                            </div>
+                                            <div class="col-md-12 form-group">
+                                                <label>Motivo de la remisión *</label>
+                                                <textarea name="remision_motivo" class="form-control" rows="2" placeholder="Qué se solicita al servicio de destino y por qué"></textarea>
+                                            </div>
+                                            <div class="col-md-12 form-group mb-0">
+                                                <label>Observaciones</label>
+                                                <textarea name="remision_observaciones" class="form-control" rows="2"></textarea>
+                                            </div>
+                                        </div>
+                                        <small class="text-muted">La remisión impresa incluye el resumen de esta atención: motivo, enfermedad actual, signos vitales, examen físico, diagnósticos y manejo.</small>
+                                    </div>
+                                </div>
+                            </div>
                             <?php endif; ?>
 
                             <?php if ($ver_anexos): ?>

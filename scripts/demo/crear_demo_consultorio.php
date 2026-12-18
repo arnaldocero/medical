@@ -164,7 +164,7 @@ insertar($pdo, 'fe_configuracion', ['clinica_id' => $clinica, 'centro_id' => $se
 // Catálogo de medicamentos para recetar (el consultorio no dispensa: solo formula)
 require_once $raiz . '/config/farmacia.php';
 foreach ([['ACETAMINOFÉN', 'TABLETA 500 MG'], ['LOSARTÁN', 'TABLETA 50 MG'], ['AMOXICILINA', 'CÁPSULA 500 MG'], ['LORATADINA', 'TABLETA 10 MG'], ['OMEPRAZOL', 'CÁPSULA 20 MG']] as [$gen, $pres]) {
-    insertar($pdo, 'medicamentos', ['clinica_id' => $clinica, 'centro_id' => $sede, 'nombre_generico' => $gen, 'nombre_comercial' => null, 'presentacion' => $pres,
+    $medicamento[$gen] = insertar($pdo, 'medicamentos', ['clinica_id' => $clinica, 'centro_id' => $sede, 'nombre_generico' => $gen, 'nombre_comercial' => null, 'presentacion' => $pres,
         'stock_actual' => 0, 'stock_minimo' => 0, 'estado' => 'activo']);
 }
 paso('6 servicios con precio particular (medicina y odontología), resolución DIAN de prueba y factura electrónica SIMULADA');
@@ -195,6 +195,7 @@ require_once $raiz . '/config/sede.php';
 require_once $raiz . '/config/auditoria.php';
 require_once $raiz . '/config/facturacion.php';
 require_once $raiz . '/config/facturacion_electronica.php';
+require_once $raiz . '/config/formulas.php';
 $esOdontologia = fn(string $cups) => in_array($cups, ['890203', '997310'], true);
 $cita = function (int $p, string $fecha, string $hora, string $cups, string $estado, string $motivo) use ($pdo, $clinica, $sede, $consultorio, $medico, $servicio, $odonto, $consultorioOdonto, $esOdontologia) {
     $odo = $esOdontologia($cups);
@@ -225,6 +226,28 @@ foreach ([[0, 5, '09:00', ['890201', '895100'], 'PALPITACIONES OCASIONALES', 'R0
     foreach ($ant as [$grupo, $item, $presente, $detalle]) {
         insertar($pdo, 'historias_antecedentes', ['historia_clinica_id' => $h, 'paciente_id' => $paciente[$k]['id'], 'grupo' => $grupo, 'item' => $item, 'presente' => $presente, 'detalle' => $detalle]);
     }
+    // Fórmula (Decreto 780 de 2016), órdenes y remisión de ejemplo
+    $formulaDemo = [1 => [['LOSARTÁN', 60, '1 tableta', 'Oral', 'cada 12 horas', '30 días', ''], ['ACETAMINOFÉN', 10, '1 tableta', 'Oral', 'cada 8 horas si hay dolor', '3 días', '']],
+                    2 => [['AMOXICILINA', 21, '1 cápsula', 'Oral', 'cada 8 horas', '7 días', 'completar el tratamiento aunque mejore'], ['ACETAMINOFÉN', 10, '1 tableta', 'Oral', 'cada 6 horas si hay fiebre', '3 días', '']]];
+    if (isset($formulaDemo[$k])) {
+        $idF = insertar($pdo, 'formulas_medicas', ['clinica_id' => $clinica, 'centro_id' => $sede, 'historia_clinica_id' => $h, 'paciente_id' => $paciente[$k]['datos'], 'medico_id' => $datosMedico,
+            'diagnostico_cie10' => $dxP, 'observaciones' => $k === 1 ? 'DIETA BAJA EN SAL, CAMINAR 30 MINUTOS DIARIOS. CONTROL EN UN MES CON RESULTADOS.' : 'ABUNDANTES LÍQUIDOS. CONSULTAR SI LA FIEBRE DURA MÁS DE 3 DÍAS.',
+            'vigencia_dias' => 30, 'estado' => 'PENDIENTE', 'fecha_prescripcion' => "$fecha $hora:00"]);
+        guardarRenglonesFormula($pdo, $idF, array_map(fn($r) => ['medicamento_id' => $medicamento[$r[0]], 'cantidad' => $r[1], 'dosis' => $r[2], 'via' => $r[3], 'frecuencia' => $r[4],
+            'duracion' => $r[5], 'dosificacion' => dosificacionTexto($r[2], $r[3], $r[4], $r[5], $r[6])], $formulaDemo[$k]));
+    }
+    $ordenesDemo = [1 => ['LABORATORIO' => [['903841', 'GLUCOSA EN SUERO', 1, 'EN AYUNAS'], ['903895', 'CREATININA EN SUERO', 1, null], ['903818', 'COLESTEROL TOTAL', 1, 'EN AYUNAS DE 12 HORAS']],
+                           'PROCEDIMIENTO' => [['895100', 'ELECTROCARDIOGRAMA DE RITMO O DE SUPERFICIE', 1, null]]],
+                    6 => ['LABORATORIO' => [[null, 'HEMOGLOBINA GLICOSILADA', 1, null]]],
+                    5 => ['IMAGENES' => [[null, 'RADIOGRAFÍA PERIAPICAL DIENTE 36', 1, 'VALORAR COMPROMISO PULPAR']]]];
+    $remisionDemo = $k === 6 ? ['servicio_destino' => 'MEDICINA INTERNA', 'prioridad' => 'NO PRIORITARIA', 'observaciones' => null,
+        'motivo' => 'PACIENTE CON DIABETES TIPO 2 CON CONTROL METABÓLICO IRREGULAR. SE SOLICITA VALORACIÓN Y AJUSTE DEL MANEJO.'] : null;
+    if (isset($ordenesDemo[$k]) || $remisionDemo) {
+        $ords = array_map(fn($items) => array_map(fn($i) => ['codigo_cups' => $i[0], 'descripcion' => $i[1], 'cantidad' => $i[2], 'observacion' => $i[3]], $items), $ordenesDemo[$k] ?? []);
+        foreach (guardarOrdenesAtencion($pdo, $clinica, $sede, $h, $paciente[$k]['id'], $odo ? $odonto : $medico, $ords, $remisionDemo) as $idO) {
+            $pdo->prepare("UPDATE ordenes_medicas SET fecha_registro = ? WHERE id = ?")->execute(["$fecha $hora:00", $idO]);
+        }
+    }
     if ($odo) {   // odontograma de la atención odontológica anterior
         // Examen odontológico de esa atención
         foreach ([['estomatologico', 'encia', 'SI', 'ENCÍA INFLAMADA EN SECTOR POSTEROINFERIOR'], ['estomatologico', 'atm', 'NO', null], ['estomatologico', 'lengua', 'NO', null],
@@ -252,7 +275,7 @@ foreach ([[0, 5, '09:00', ['890201', '895100'], 'PALPITACIONES OCASIONALES', 'R0
         echo "    ! Factura electrónica {$f['numero']}: {$r['mensaje']}\n";
     }
 }
-paso('6 atenciones anteriores (con antecedentes; una odontológica con odontograma) cobradas (efectivo, tarjeta y transferencia) con factura electrónica y RIPS listos');
+paso('6 atenciones anteriores (con antecedentes, fórmulas, órdenes y una remisión; una odontológica con odontograma) cobradas (efectivo, tarjeta y transferencia) con factura electrónica y RIPS listos');
 
 // 6. Agenda del día de la demostración: todos por pagar (se cobran antes de atenderlos)
 $cita($paciente[4]['id'], $fechaDemo, '10:00', '890201', 'Asignada', 'TOS Y CONGESTIÓN NASAL');

@@ -9,6 +9,7 @@ if (!isset($_SESSION['id']) || !isset($_SESSION['clinica'])) {
 }
 
 require_once '../config/db.php';
+require_once '../config/formulas.php';
 header('Content-Type: application/json');
 
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
@@ -49,7 +50,12 @@ switch ($action) {
         $paciente_datos_id = intval($_POST['paciente_id'] ?? 0); // ID de la tabla pacientes_datos
         $diagnostico = trim($_POST['diagnostico_cie10'] ?? '') ?: null;
         $observaciones = trim($_POST['observaciones'] ?? '') ?: null;
-        $medicamentos = $_POST['med_items'] ?? [];
+        [$medicamentos, $errorFormula] = renglonesFormulaDesdePost((array) ($_POST['med_items'] ?? []));
+        $vigencia = vigenciaFormulaDesdePost($_POST['vigencia_formula'] ?? 30);
+        if ($errorFormula) {
+            echo json_encode(['status' => 'warning', 'message' => $errorFormula]);
+            exit();
+        }
 
         if ($paciente_datos_id === 0 || empty($medicamentos)) {
             echo json_encode(['status' => 'warning', 'message' => 'Información incompleta. Seleccione paciente y agregue fármacos.']);
@@ -88,28 +94,12 @@ switch ($action) {
             $medico_datos_id = intval($medico['id']); // El ID correcto para la FK
 
             // 1. Insertar Cabecera de la Fórmula
-            $queryCabecera = "INSERT INTO formulas_medicas (clinica_id, centro_id, paciente_id, medico_id, diagnostico_cie10, observaciones, estado) 
-                              VALUES (?, ?, ?, ?, ?, ?, 'PENDIENTE')";
+            $queryCabecera = "INSERT INTO formulas_medicas (clinica_id, centro_id, paciente_id, medico_id, diagnostico_cie10, observaciones, vigencia_dias, estado) 
+                              VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDIENTE')";
             $stmtCabecera = $pdo->prepare($queryCabecera);
-            $stmtCabecera->execute([$clinica_id, $centro_id, $paciente_datos_id, $medico_datos_id, $diagnostico, $observaciones]);
+            $stmtCabecera->execute([$clinica_id, $centro_id, $paciente_datos_id, $medico_datos_id, $diagnostico, $observaciones, $vigencia]);
             $formula_id = $pdo->lastInsertId();
-
-            // 2. Insertar Detalle de la Fórmula
-            $queryDetalle = "INSERT INTO formula_detalles (formula_id, medicamento_id, cantidad_solicitada, dosificacion) 
-                             VALUES (?, ?, ?, ?)";
-            $stmtDetalle = $pdo->prepare($queryDetalle);
-
-            foreach ($medicamentos as $item) {
-                $med_id = intval($item['medicamento_id']);
-                $cant = intval($item['cantidad']);
-                $dosis = trim($item['dosificacion']);
-
-                if ($med_id > 0 && $cant > 0 && !empty($dosis)) {
-                    $stmtDetalle->execute([$formula_id, $med_id, $cant, $dosis]);
-                } else {
-                    throw new Exception("Hay renglones con información incompleta en la prescripción.");
-                }
-            }
+            guardarRenglonesFormula($pdo, (int) $formula_id, $medicamentos);
 
             $pdo->commit();
             auditar($pdo, 'formula', 'crear', $formula_id, "Creó la fórmula médica #$formula_id", null, [

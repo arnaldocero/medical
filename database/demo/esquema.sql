@@ -1,4 +1,4 @@
--- Estructura completa de Medical Creations (migraciones 001 a 013 incluidas) para el ambiente de DEMOSTRACIÓN.
+-- Estructura completa de Medical Creations (migraciones 001 a 014 incluidas) para el ambiente de DEMOSTRACIÓN.
 -- Generado desde la base de pruebas; la carga scripts/demo/crear_demo.php. No contiene datos de personas.
 
 
@@ -525,6 +525,10 @@ CREATE TABLE `formula_detalles` (
   `cantidad_solicitada` int(11) NOT NULL,
   `cantidad_despachada` int(11) DEFAULT 0,
   `dosificacion` text NOT NULL,
+  `dosis` varchar(60) DEFAULT NULL,
+  `via_administracion` varchar(40) DEFAULT NULL,
+  `frecuencia` varchar(60) DEFAULT NULL,
+  `duracion` varchar(60) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `formula_id` (`formula_id`),
   KEY `medicamento_id` (`medicamento_id`),
@@ -538,10 +542,12 @@ CREATE TABLE `formulas_medicas` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `clinica_id` int(11) NOT NULL,
   `centro_id` int(11) DEFAULT NULL,
+  `historia_clinica_id` int(11) DEFAULT NULL,
   `paciente_id` int(11) NOT NULL,
   `medico_id` int(11) NOT NULL,
   `diagnostico_cie10` varchar(10) DEFAULT NULL,
   `observaciones` text DEFAULT NULL,
+  `vigencia_dias` smallint(6) DEFAULT NULL,
   `estado` enum('PENDIENTE','DESPACHADA','PARCIAL') DEFAULT 'PENDIENTE',
   `entregado_por` int(11) DEFAULT NULL,
   `fecha_entrega` datetime DEFAULT NULL,
@@ -552,6 +558,7 @@ CREATE TABLE `formulas_medicas` (
   KEY `medico_id` (`medico_id`),
   KEY `fk_formulas_entregado_por` (`entregado_por`),
   KEY `idx_centro` (`centro_id`),
+  KEY `idx_formula_historia` (`historia_clinica_id`),
   CONSTRAINT `fk_form_centro` FOREIGN KEY (`centro_id`) REFERENCES `centros_medicos` (`id`),
   CONSTRAINT `fk_formulas_entregado_por` FOREIGN KEY (`entregado_por`) REFERENCES `usuarios_clinicas` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `formulas_medicas_ibfk_1` FOREIGN KEY (`clinica_id`) REFERENCES `clientes_clinicas` (`id`),
@@ -870,6 +877,43 @@ CREATE TABLE `notas_credito_detalles` (
   KEY `idx_detalle` (`factura_detalle_id`),
   CONSTRAINT `fk_ncd_detalle` FOREIGN KEY (`factura_detalle_id`) REFERENCES `factura_detalles` (`id`),
   CONSTRAINT `fk_ncd_nota` FOREIGN KEY (`nota_id`) REFERENCES `notas_credito` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `orden_items` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `orden_id` int(11) NOT NULL,
+  `codigo_cups` varchar(10) DEFAULT NULL,
+  `descripcion` varchar(300) NOT NULL,
+  `cantidad` smallint(6) NOT NULL DEFAULT 1,
+  `observacion` varchar(300) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_item_orden` (`orden_id`),
+  CONSTRAINT `fk_item_orden` FOREIGN KEY (`orden_id`) REFERENCES `ordenes_medicas` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `ordenes_medicas` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `clinica_id` int(11) NOT NULL,
+  `centro_id` int(11) DEFAULT NULL,
+  `historia_clinica_id` int(11) DEFAULT NULL,
+  `paciente_id` int(11) NOT NULL,
+  `medico_id` int(11) NOT NULL,
+  `tipo` enum('ORDEN','REMISION') NOT NULL,
+  `categoria` varchar(20) NOT NULL,
+  `servicio_destino` varchar(150) DEFAULT NULL,
+  `prioridad` enum('PRIORITARIA','NO PRIORITARIA') DEFAULT NULL,
+  `motivo` text DEFAULT NULL,
+  `observaciones` text DEFAULT NULL,
+  `fecha_registro` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_orden_historia` (`historia_clinica_id`),
+  KEY `idx_orden_paciente` (`paciente_id`),
+  KEY `idx_orden_clinica` (`clinica_id`,`fecha_registro`),
+  CONSTRAINT `fk_orden_historia` FOREIGN KEY (`historia_clinica_id`) REFERENCES `historias_clinicas` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;

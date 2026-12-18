@@ -24,10 +24,11 @@ $(document).ready(function () {
     // Agregar renglones dinámicos a la tabla
     $('#btnAgregarMedicamento').on('click', function () {
         let medData = $('#buscadorMedicamento').select2('data')[0];
-        let cantidad = parseInt($('#tempCantidad').val());
+        const vias = ['Oral', 'Sublingual', 'Tópica', 'Oftálmica', 'Ótica', 'Nasal', 'Inhalada', 'Intramuscular', 'Intravenosa', 'Subcutánea', 'Rectal', 'Vaginal', 'Transdérmica', 'Intradérmica', 'Bucal / enjuague'];
+        const viasHtml = '<option value="">Seleccione...</option>' + vias.map(v => `<option value="${v}">${v}</option>`).join('');
 
-        if (!medData || cantidad <= 0) {
-            Swal.fire('Validación', 'Seleccione un medicamento y defina una cantidad válida.', 'warning');
+        if (!medData || !medData.id) {
+            Swal.fire('Validación', 'Seleccione un medicamento del catálogo.', 'warning');
             return;
         }
 
@@ -39,12 +40,12 @@ $(document).ready(function () {
                     <input type="hidden" name="med_items[${renglonIndex}][medicamento_id]" value="${medData.id}">
                     <strong>${medData.text}</strong>
                 </td>
-                <td>
-                    <input type="number" name="med_items[${renglonIndex}][cantidad]" class="form-control form-control-sm" value="${cantidad}" min="1" required>
-                </td>
-                <td>
-                    <input type="text" name="med_items[${renglonIndex}][dosificacion]" class="form-control form-control-sm" placeholder="Ej: 1 tableta cada 12 horas por 3 días" required>
-                </td>
+                <td><input type="text" name="med_items[${renglonIndex}][dosis]" class="form-control form-control-sm" maxlength="60" placeholder="1 tableta" required></td>
+                <td><select name="med_items[${renglonIndex}][via]" class="form-control form-control-sm" required>${viasHtml}</select></td>
+                <td><input type="text" name="med_items[${renglonIndex}][frecuencia]" class="form-control form-control-sm" maxlength="60" list="dlFrecuencias" placeholder="cada 8 horas" required></td>
+                <td><input type="text" name="med_items[${renglonIndex}][duracion]" class="form-control form-control-sm" maxlength="60" list="dlDuraciones" placeholder="5 días" required></td>
+                <td><input type="number" name="med_items[${renglonIndex}][cantidad]" class="form-control form-control-sm" min="1" max="9999" required></td>
+                <td><input type="text" name="med_items[${renglonIndex}][indicaciones]" class="form-control form-control-sm" maxlength="300"></td>
                 <td class="text-center">
                     <button type="button" class="btn btn-danger btn-sm btn-eliminar-item" data-id="${renglonIndex}">
                         <i class="fas fa-trash"></i>
@@ -58,7 +59,6 @@ $(document).ready(function () {
 
         // Resetear controles superiores
         $('#buscadorMedicamento').val(null).trigger('change');
-        $('#tempCantidad').val(1);
     });
 
     // Evento para remover ítems individuales
@@ -67,7 +67,7 @@ $(document).ready(function () {
         $(`#renglon_${id}`).remove();
 
         if ($('#cuerpoFormula tr').length === 0) {
-            $('#cuerpoFormula').html('<tr id="filaVacia"><td colspan="4" class="text-center text-muted">No se han recetado medicamentos aún.</td></tr>');
+            $('#cuerpoFormula').html('<tr id="filaVacia"><td colspan="8" class="text-center text-muted">No se han recetado medicamentos aún.</td></tr>');
         }
     });
 
@@ -87,11 +87,11 @@ $(document).ready(function () {
             dataType: 'json',
             success: function (res) {
                 if (res.status === 'success') {
-                    Swal.fire('Completado', res.message, 'success').then(() => {
+                    Swal.fire({ title: 'Completado', icon: 'success', html: res.message + '<br><a class="btn btn-success mt-3" target="_blank" href="imprimir_formula.php?id=' + res.formula_id + '"><i class="fas fa-print"></i> Imprimir fórmula</a>', confirmButtonText: 'Nueva fórmula' }).then(() => {
                         $('#formNuevaFormula')[0].reset();
                         $('#selectPaciente').val(null).trigger('change');
                         $('#selectDiagnostico').val(null).trigger('change');
-                        $('#cuerpoFormula').html('<tr id="filaVacia"><td colspan="4" class="text-center text-muted">No se han recetado medicamentos aún.</td></tr>');
+                        $('#cuerpoFormula').html('<tr id="filaVacia"><td colspan="8" class="text-center text-muted">No se han recetado medicamentos aún.</td></tr>');
 
                     });
                 } else {

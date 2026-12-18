@@ -11,6 +11,7 @@ if (!isset($_SESSION['id']) || !isset($_SESSION['clinica'])) {
 }
 
 require_once '../config/db.php';
+require_once '../config/formulas.php';
 
 // Captura de datos generales de la historia
 $cita_id = intval($_POST['cita_id'] ?? 0);
@@ -96,7 +97,18 @@ if (!formatoTieneSeccion($formato, 'odontograma')) {
 }
 if (!formatoTieneSeccion($formato, 'plan_formula')) {
     $medicamentos = [];
+    $_POST['orden_items'] = [];
+    $_POST['remitir'] = '';
 }
+// Fórmula (Decreto 780 de 2016: dosis, vía, frecuencia, duración y cantidad por medicamento), órdenes y remisión
+[$medicamentos, $errorFormula] = renglonesFormulaDesdePost((array) $medicamentos);
+[$ordenes, $errorOrdenes] = ordenesDesdePost((array) ($_POST['orden_items'] ?? []));
+[$remision, $errorRemision] = remisionDesdePost($_POST);
+if ($errorFormula || $errorOrdenes || $errorRemision) {
+    echo json_encode(['status' => 'warning', 'message' => $errorFormula ?: ($errorOrdenes ?: $errorRemision)]);
+    exit();
+}
+$vigencia_formula = vigenciaFormulaDesdePost($_POST['vigencia_formula'] ?? 30);
 $guardar_vision = formatoTieneSeccion($formato, 'vision');
 
 // FÓRMULA: los medicamentos deben ser de la farmacia de la sede de la cita
@@ -275,34 +287,25 @@ try {
     if (!empty($medicamentos)) {
         
         // A. Insertar cabecera de la fórmula médica
-        $sqlCabecera = "INSERT INTO formulas_medicas (clinica_id, centro_id, paciente_id, medico_id, diagnostico_cie10, observaciones, estado) 
-                        VALUES (?, ?, ?, ?, ?, ?, 'PENDIENTE')";
+        $sqlCabecera = "INSERT INTO formulas_medicas (clinica_id, centro_id, historia_clinica_id, paciente_id, medico_id, diagnostico_cie10, observaciones, vigencia_dias, estado) 
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDIENTE')";
         $stmtCabecera = $pdo->prepare($sqlCabecera);
         $stmtCabecera->execute([
             $clinica_id, 
             $centro_cita, 
+            $historia_clinica_id, 
             $paciente_datos_id, 
             $medico_datos_id, 
             $codigo_cie_string, 
-            $observaciones_formula
+            $observaciones_formula,
+            $vigencia_formula
         ]);
         $formula_id = $pdo->lastInsertId();
-
-        // B. Insertar desglose de fármacos
-        $sqlDetalle = "INSERT INTO formula_detalles (formula_id, medicamento_id, cantidad_solicitada, dosificacion) 
-                       VALUES (?, ?, ?, ?)";
-        $stmtDetalle = $pdo->prepare($sqlDetalle);
-
-        foreach ($medicamentos as $item) {
-            $med_id = intval($item['medicamento_id']);
-            $cant = intval($item['cantidad']);
-            $dosis = trim($item['dosificacion']);
-
-            if ($med_id > 0 && $cant > 0 && !empty($dosis)) {
-                $stmtDetalle->execute([$formula_id, $med_id, $cant, $dosis]);
-            }
-        }
+        guardarRenglonesFormula($pdo, (int) $formula_id, $medicamentos);
     }
+
+    // 4b. ÓRDENES Y REMISIÓN (ligadas a la atención)
+    $ordenesIds = guardarOrdenesAtencion($pdo, (int) $clinica_id, (int) $centro_cita, (int) $historia_clinica_id, (int) $paciente_id, (int) $medico_usuario_id, $ordenes, $remision);
 
     // 5. CAMBIAR EL ESTADO DE LA CITA A FINALIZADA
     $stmtCita = $pdo->prepare("UPDATE citas_medicas SET estado = 'Atendida' WHERE id = ?");
@@ -312,8 +315,9 @@ try {
     auditar($pdo, 'historia', 'crear', $historia_clinica_id, "Registró la historia clínica #$historia_clinica_id (cita #$cita_id, formato: {$formato['nombre']})", null, [
         'cita_id' => $cita_id, 'paciente_id' => $paciente_id, 'formato_id' => $formato_id, 'diagnostico_id' => $diagnostico_id,
         'motivo_consulta' => $motivo_consulta, 'formula_id' => $formula_id ?? null, 'medicamentos' => $medicamentos,
-        'campos_formato' => $valoresCampos]);
-    echo json_encode(['status' => 'success', 'message' => 'Atención médica, odontograma y receta guardados correctamente.']);
+        'campos_formato' => $valoresCampos, 'ordenes' => $ordenesIds]);
+    echo json_encode(['status' => 'success', 'message' => 'Atención guardada correctamente.',
+        'documentos_html' => botonesDocumentosHtml(documentosDeAtencion($pdo, (int) $historia_clinica_id), 'btn btn-sm btn-outline-success m-1')]);
 
 } catch (Exception $e) {
     if ($pdo->inTransaction()) {

@@ -331,14 +331,16 @@ foreach ([[0, 'denticion', 'permanente'], [36, 'oclusal', 'caries'], [36, 'dista
     insertar($pdo, 'historias_odontogramas', ['historia_clinica_id' => $historias[4]['historia'], 'numero_diente' => $diente, 'cara_diente' => $cara, 'estado_diente' => $estado, 'observaciones' => null]);
 }
 // Fórmulas: una despachada (paciente 1) y una pendiente para mostrar el despacho (paciente 2)
-foreach ([[0, 'DESPACHADA', [['LOSARTÁN', 30, '1 TABLETA CADA 24 HORAS']]], [1, 'PENDIENTE', [['METFORMINA', 60, '1 TABLETA CADA 12 HORAS CON LAS COMIDAS'], ['ACETAMINOFÉN', 10, '1 TABLETA CADA 8 HORAS SI HAY DOLOR']]]] as [$k, $estado, $items]) {
+require_once $raiz . '/config/formulas.php';
+foreach ([[0, 'DESPACHADA', [['LOSARTÁN', 30, '1 tableta', 'cada 24 horas', '30 días', '']]], [1, 'PENDIENTE', [['METFORMINA', 60, '1 tableta', 'cada 12 horas', '30 días', 'con las comidas'], ['ACETAMINOFÉN', 10, '1 tableta', 'cada 8 horas si hay dolor', '3 días', '']]]] as [$k, $estado, $items]) {
     $h = $historias[$k];
-    $formula = insertar($pdo, 'formulas_medicas', ['clinica_id' => $clinica, 'centro_id' => $sedeCentro, 'paciente_id' => $paciente[$h['paciente']]['datos'], 'medico_id' => $datosMedico[$medico],
+    $formula = insertar($pdo, 'formulas_medicas', ['clinica_id' => $clinica, 'centro_id' => $sedeCentro, 'historia_clinica_id' => $h['historia'], 'vigencia_dias' => 30, 'paciente_id' => $paciente[$h['paciente']]['datos'], 'medico_id' => $datosMedico[$medico],
         'diagnostico_cie10' => $atenciones[$k][7], 'observaciones' => 'FÓRMULA DE EJEMPLO', 'estado' => $estado, 'entregado_por' => $estado === 'DESPACHADA' ? $enfer : null,
         'fecha_entrega' => $estado === 'DESPACHADA' ? $h['fecha'] . ' 11:00:00' : null]);
-    foreach ($items as [$gen, $cant, $dosis]) {
+    foreach ($items as [$gen, $cant, $dosis, $frec, $dur, $ind]) {
         insertar($pdo, 'formula_detalles', ['formula_id' => $formula, 'medicamento_id' => $medicamento[$gen][$sedeCentro], 'cantidad_solicitada' => $cant,
-            'cantidad_despachada' => $estado === 'DESPACHADA' ? $cant : 0, 'dosificacion' => $dosis]);
+            'cantidad_despachada' => $estado === 'DESPACHADA' ? $cant : 0, 'dosificacion' => dosificacionTexto($dosis, 'Oral', $frec, $dur, $ind),
+            'dosis' => $dosis, 'via_administracion' => 'Oral', 'frecuencia' => $frec, 'duracion' => $dur]);
         if ($estado === 'DESPACHADA') {   // el despacho sale del kardex por lotes (FEFO)
             $pdo->beginTransaction();
             farmaciaSalidaFEFO($pdo, $medicamento[$gen][$sedeCentro], $cant, ['documento' => "FÓRMULA #$formula", 'formula_id' => $formula, 'usuario_id' => $enfer]);

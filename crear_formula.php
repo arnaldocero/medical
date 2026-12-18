@@ -59,6 +59,14 @@ include 'layout/sidebar.php';
                                     <label>Observaciones / Recomendaciones</label>
                                     <textarea name="observaciones" class="form-control" rows="4" placeholder="Ej: Tomar abundante agua, reposo..."></textarea>
                                 </div>
+                                <div class="form-group">
+                                    <label>Vigencia de la fórmula</label>
+                                    <select name="vigencia_formula" class="form-control">
+                                        <option value="30">30 días</option><option value="15">15 días</option><option value="60">60 días</option><option value="90">90 días (tratamiento crónico)</option>
+                                    </select>
+                                </div>
+                                <datalist id="dlFrecuencias"><option value="cada 4 horas"><option value="cada 6 horas"><option value="cada 8 horas"><option value="cada 12 horas"><option value="cada 24 horas"><option value="una vez al día"><option value="en la noche"><option value="dosis única"><option value="si hay dolor o fiebre"></datalist>
+                                <datalist id="dlDuraciones"><option value="1 día"><option value="3 días"><option value="5 días"><option value="7 días"><option value="10 días"><option value="14 días"><option value="30 días"><option value="uso continuo"></datalist>
                             </div>
                         </div>
                     </div>
@@ -70,13 +78,9 @@ include 'layout/sidebar.php';
                             <div class="card-body">
                                 
                                 <div class="row align-items-end mb-4 bg-light p-3 rounded border">
-                                    <div class="col-md-6 form-group">
+                                    <div class="col-md-8 form-group">
                                         <label>Buscar Medicamento (Catálogo Activo)</label>
                                         <select id="buscadorMedicamento" class="form-control"></select>
-                                    </div>
-                                    <div class="col-md-2 form-group">
-                                        <label>Cantidad</label>
-                                        <input type="number" id="tempCantidad" class="form-control" min="1" value="1">
                                     </div>
                                     <div class="col-md-4 form-group">
                                         <button type="button" id="btnAgregarMedicamento" class="btn btn-success btn-block">
@@ -89,13 +93,17 @@ include 'layout/sidebar.php';
                                     <thead>
                                         <tr>
                                             <th>Medicamento</th>
-                                            <th style="width: 100px;">Cant.</th>
-                                            <th>Dosificación e Instrucciones *</th>
-                                            <th style="width: 50px;">Acción</th>
+                                            <th style="width: 100px;">Dosis *</th>
+                                            <th style="width: 120px;">Vía *</th>
+                                            <th style="width: 120px;">Frecuencia *</th>
+                                            <th style="width: 100px;">Duración *</th>
+                                            <th style="width: 80px;">Cant. total *</th>
+                                            <th>Indicaciones</th>
+                                            <th style="width: 45px;"></th>
                                         </tr>
                                     </thead>
                                     <tbody id="cuerpoFormula">
-                                        <tr id="filaVacia"><td colspan="4" class="text-center text-muted">No se han recetado medicamentos aún.</td></tr>
+                                        <tr id="filaVacia"><td colspan="8" class="text-center text-muted">No se han recetado medicamentos aún.</td></tr>
                                     </tbody>
                                 </table>
 

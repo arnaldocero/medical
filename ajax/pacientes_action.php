@@ -9,6 +9,7 @@ require_once __DIR__ . '/../config/security.php';
 require_once __DIR__ . '/../config/roles.php';
 require_once __DIR__ . '/../config/odontograma.php';
 require_once __DIR__ . '/../config/antecedentes.php';
+require_once __DIR__ . '/../config/formulas.php';
 requerirPermisoAJAX('pacientes.gestionar');
 
 if (!isset($_SESSION['id']) || !isset($_SESSION['clinica'])) {
@@ -410,14 +411,18 @@ switch ($action) {
                 foreach ($historias as $hc) {
                     $hc_id = $hc['id'];
 
-                    // Fórmula médica
-                    $stmtF = $pdo->prepare("SELECT * FROM formulas_medicas WHERE paciente_id = ? AND diagnostico_cie10 = ? LIMIT 1");
-                    $stmtF->execute([$hc['paciente_id'], $hc['codigo_cie']]);
-                    $formula = $stmtF->fetch(PDO::FETCH_ASSOC);
+                    // Fórmula, órdenes y remisión de ESTA atención (ligadas por historia_clinica_id)
+                    $docsHc = documentosDeAtencion($pdo, (int) $hc_id);
+                    $formula = false;
+                    if ($docsHc['formula']) {
+                        $stmtF = $pdo->prepare("SELECT * FROM formulas_medicas WHERE id = ?");
+                        $stmtF->execute([$docsHc['formula']]);
+                        $formula = $stmtF->fetch(PDO::FETCH_ASSOC);
+                    }
 
                     $detalles_formula = [];
                     if ($formula) {
-                        $stmtFD = $pdo->prepare("SELECT fd.*, m.nombre_comercial, m.presentacion 
+                        $stmtFD = $pdo->prepare("SELECT fd.*, m.nombre_generico, m.nombre_comercial, m.presentacion 
                                                  FROM formula_detalles fd
                                                  LEFT JOIN medicamentos m ON fd.medicamento_id = m.id
                                                  WHERE fd.formula_id = ?");
@@ -455,6 +460,9 @@ switch ($action) {
                                 <span class="badge badge-success py-1 px-2"><i class="fas fa-file-signature"></i> <?= htmlspecialchars($hc['nombre_formato'] ?? 'Historia clínica') ?></span>
                                 <span class="badge badge-secondary py-1 px-2">ID Atención: #<?= $hc_id ?></span>
                                 <a href="imprimir_historia.php?hc=<?= (int) $hc_id ?>" target="_blank" class="btn btn-xs btn-outline-secondary ml-1" title="Imprimir esta atención"><i class="fas fa-print"></i> Imprimir</a>
+                            </div>
+                            <div class="w-100 pt-1">
+                                <?= botonesDocumentosHtml($docsHc) ?>
                             </div>
                         </div>
                         
@@ -577,7 +585,7 @@ switch ($action) {
                                                 <?php foreach ($detalles_formula as $med): ?>
                                                     <li class="mb-1">
                                                         <i class="fas fa-pills text-success"></i> 
-                                                        <strong><?= htmlspecialchars($med['nombre_comercial'] ?? 'Medicamento') ?></strong> 
+                                                        <strong><?= htmlspecialchars(trim(($med['nombre_generico'] ?? 'Medicamento') . ' ' . ($med['presentacion'] ?? ''))) ?></strong> 
                                                         (Cant: <?= $med['cantidad_solicitada'] ?>) 
                                                         <br><small class="text-muted border-left pl-2 ml-3">Dosificación: <?= htmlspecialchars($med['dosificacion']) ?></small>
                                                     </li>

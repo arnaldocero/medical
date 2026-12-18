@@ -15,6 +15,7 @@ require_once 'config/odontograma.php';
 require_once 'config/antecedentes.php';
 require_once 'config/auditoria.php';
 require_once 'config/clinica.php';
+require_once 'config/formulas.php';
 
 $clinicaId = (int) $_SESSION['clinica'];
 $hcId = (int) ($_GET['hc'] ?? 0);
@@ -123,11 +124,18 @@ $titulo = 'Historia Clínica - ' . $historias[0]['paciente_nombre'];
     $stmtV = $pdo->prepare("SELECT * FROM historias_vision WHERE historia_clinica_id = ? LIMIT 1");
     $stmtV->execute([$hc['id']]);
     $vision = $stmtV->fetch(PDO::FETCH_ASSOC);
-    // Fórmula de esta atención: mismo paciente, médico, día y diagnóstico (la más cercana a la hora de la atención)
-    $stmtF = $pdo->prepare("SELECT id, observaciones FROM formulas_medicas WHERE paciente_id = ? AND medico_id = ? AND DATE(fecha_prescripcion) = DATE(?) AND diagnostico_cie10 = ?
-                            ORDER BY ABS(TIMESTAMPDIFF(SECOND, fecha_prescripcion, ?)) LIMIT 1");
-    $stmtF->execute([$hc['paciente_id'], $hc['medico_id'], $hc['fecha_registro'], $hc['codigo_cie'], $hc['fecha_registro']]);
-    $formula = $stmtF->fetch(PDO::FETCH_ASSOC);
+    // Fórmula, órdenes y remisión de esta atención
+    $docs = documentosDeAtencion($pdo, (int) $hc['id']);
+    $formula = false;
+    if ($docs['formula']) {
+        $stmtF = $pdo->prepare("SELECT id, observaciones, vigencia_dias FROM formulas_medicas WHERE id = ?");
+        $stmtF->execute([$docs['formula']]);
+        $formula = $stmtF->fetch(PDO::FETCH_ASSOC);
+    }
+    $stmtOI = $pdo->prepare("SELECT o.tipo, o.categoria, o.servicio_destino, o.prioridad, o.motivo, GROUP_CONCAT(CONCAT_WS(' ', NULLIF(i.codigo_cups, ''), i.descripcion, CONCAT('x', i.cantidad)) SEPARATOR '; ') AS items
+                             FROM ordenes_medicas o LEFT JOIN orden_items i ON i.orden_id = o.id WHERE o.historia_clinica_id = ? GROUP BY o.id ORDER BY o.tipo, o.id");
+    $stmtOI->execute([$hc['id']]);
+    $ordenesHc = $stmtOI->fetchAll(PDO::FETCH_ASSOC);
     $medicamentos = [];
     if ($formula) {
         $s = $pdo->prepare("SELECT m.nombre_generico, m.presentacion, fd.cantidad_solicitada, fd.dosificacion FROM formula_detalles fd LEFT JOIN medicamentos m ON m.id = fd.medicamento_id WHERE fd.formula_id = ?");
@@ -260,6 +268,16 @@ $titulo = 'Historia Clínica - ' . $historias[0]['paciente_nombre'];
         <tr><td class="lbl">Medicamento (denominación común y presentación)</td><td class="lbl" style="width:10%">Cantidad</td><td class="lbl">Dosis, vía, frecuencia y duración</td></tr>
         <?php foreach ($medicamentos as $m): ?><tr><td><?= $e($m['nombre_generico'] . ' ' . $m['presentacion']) ?></td><td class="text-center"><?= (int) $m['cantidad_solicitada'] ?></td><td><?= $e($m['dosificacion']) ?></td></tr><?php endforeach; ?>
         <?php if (!empty($formula['observaciones'])): ?><tr><td colspan="3"><span class="lbl">Indicaciones:</span> <?= nl2br($e($formula['observaciones'])) ?></td></tr><?php endif; ?>
+    </table>
+    <?php endif; ?>
+
+    <?php if ($ordenesHc): ?>
+    <table>
+        <tr class="sec"><th colspan="2">Órdenes y remisiones</th></tr>
+        <?php foreach ($ordenesHc as $oh): ?>
+        <tr><td style="width:25%" class="lbl"><?= $oh['tipo'] === 'REMISION' ? 'Remisión (' . $e(mb_strtolower($oh['prioridad'])) . ')' : $e(CATEGORIAS_ORDEN[$oh['categoria']] ?? $oh['categoria']) ?></td>
+            <td><?= $oh['tipo'] === 'REMISION' ? 'A ' . $e($oh['servicio_destino']) . ': ' . nl2br($e($oh['motivo'])) : $e($oh['items']) ?></td></tr>
+        <?php endforeach; ?>
     </table>
     <?php endif; ?>
 

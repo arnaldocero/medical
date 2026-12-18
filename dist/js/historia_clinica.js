@@ -25,6 +25,44 @@ $(document).ready(function() {
     // 2. LOGÍSTICA DE MEDICAMENTOS (HISTORIA CLÍNICA)
     // ==========================================
     
+    // Vías de administración (Decreto 780 de 2016: la fórmula debe indicar la vía)
+    const VIAS_HTML = '<option value="">Seleccione...</option>' + ['Oral', 'Sublingual', 'Tópica', 'Oftálmica', 'Ótica', 'Nasal', 'Inhalada', 'Intramuscular', 'Intravenosa',
+        'Subcutánea', 'Rectal', 'Vaginal', 'Transdérmica', 'Intradérmica', 'Bucal / enjuague'].map(v => `<option value="${v}">${v}</option>`).join('');
+
+    // Órdenes: buscar en los servicios de la clínica o escribir el examen
+    const escOrd = (t) => $('<div>').text(t == null ? '' : String(t)).html();
+    let ordIndex = 0;
+    if ($('#ordServicio').length) {
+        $('#ordServicio').select2({ theme: 'bootstrap4', tags: true, placeholder: 'Ej: HEMOGRAMA, RADIOGRAFÍA DE TÓRAX...', allowClear: true,
+            createTag: p => { const t = $.trim(p.term); return t ? { id: '|' + t.toUpperCase(), text: t.toUpperCase() + ' (escrito)', newTag: true } : null; } });
+        $('#btnAgregarOrden').on('click', function () {
+            const v = $('#ordServicio').val();
+            if (!v) { Swal.fire('Órdenes', 'Busque o escriba el examen o servicio.', 'warning'); return; }
+            const [cups, desc] = [v.split('|')[0], v.split('|').slice(1).join('|')];
+            const cat = $('#ordCategoria').val(), catTxt = $('#ordCategoria option:selected').text();
+            const cant = Math.max(1, Math.min(99, parseInt($('#ordCantidad').val()) || 1));
+            const i = ordIndex++;
+            $('#cuerpoOrdenes .fila-vacia').remove();
+            $('#cuerpoOrdenes').append(`<tr>
+                <td><input type="hidden" name="orden_items[${i}][categoria]" value="${cat}">${escOrd(catTxt)}</td>
+                <td><input type="text" name="orden_items[${i}][codigo_cups]" class="form-control form-control-sm" maxlength="10" value="${escOrd(cups)}"></td>
+                <td><input type="hidden" name="orden_items[${i}][descripcion]" value="${escOrd(desc)}">${escOrd(desc)}</td>
+                <td><input type="number" name="orden_items[${i}][cantidad]" class="form-control form-control-sm" min="1" max="99" value="${cant}"></td>
+                <td><input type="text" name="orden_items[${i}][observacion]" class="form-control form-control-sm" maxlength="300" placeholder="Ej: en ayunas"></td>
+                <td class="text-center"><button type="button" class="btn btn-danger btn-sm btn-quitar-orden"><i class="fas fa-trash"></i></button></td></tr>`);
+            $('#ordServicio').val(null).trigger('change');
+            $('#ordCantidad').val(1);
+        });
+        $(document).on('click', '.btn-quitar-orden', function () {
+            $(this).closest('tr').remove();
+            if (!$('#cuerpoOrdenes tr').length) $('#cuerpoOrdenes').html('<tr class="fila-vacia"><td colspan="6" class="text-center text-muted">Sin órdenes en esta atención.</td></tr>');
+        });
+        $('#chkRemitir').on('change', function () {
+            $('#bloqueRemision').prop('hidden', !this.checked);
+            $('[name=remision_destino], [name=remision_motivo]').prop('required', this.checked);
+        });
+    }
+
     // Inicializar buscador select2 de medicamentos para la HC
     $('#buscadorMedicamento_hc').select2({
         theme: 'bootstrap4',
@@ -45,10 +83,9 @@ $(document).ready(function() {
     // Agregar medicamentos a la tabla de la Historia Clínica
     $('#btnAgregarMedicamento_hc').on('click', function () {
         let medData = $('#buscadorMedicamento_hc').select2('data')[0];
-        let cantidad = parseInt($('#tempCantidad_hc').val());
 
-        if (!medData || cantidad <= 0) {
-            Swal.fire('Validación', 'Seleccione un medicamento y defina una cantidad válida.', 'warning');
+        if (!medData || !medData.id) {
+            Swal.fire('Validación', 'Seleccione un medicamento del catálogo.', 'warning');
             return;
         }
 
@@ -61,12 +98,12 @@ $(document).ready(function() {
                     <input type="hidden" name="med_items[${renglonHCIndex}][medicamento_id]" value="${medData.id}">
                     <strong>${medData.text}</strong>
                 </td>
-                <td>
-                    <input type="number" name="med_items[${renglonHCIndex}][cantidad]" class="form-control form-control-sm" value="${cantidad}" min="1" required>
-                </td>
-                <td>
-                    <input type="text" name="med_items[${renglonHCIndex}][dosificacion]" class="form-control form-control-sm" placeholder="Ej: 1 tableta cada 12 horas" required>
-                </td>
+                <td><input type="text" name="med_items[${renglonHCIndex}][dosis]" class="form-control form-control-sm" maxlength="60" placeholder="1 tableta" required></td>
+                <td><select name="med_items[${renglonHCIndex}][via]" class="form-control form-control-sm" required>${VIAS_HTML}</select></td>
+                <td><input type="text" name="med_items[${renglonHCIndex}][frecuencia]" class="form-control form-control-sm" maxlength="60" list="dlFrecuencias" placeholder="cada 8 horas" required></td>
+                <td><input type="text" name="med_items[${renglonHCIndex}][duracion]" class="form-control form-control-sm" maxlength="60" list="dlDuraciones" placeholder="5 días" required></td>
+                <td><input type="number" name="med_items[${renglonHCIndex}][cantidad]" class="form-control form-control-sm" min="1" max="9999" required></td>
+                <td><input type="text" name="med_items[${renglonHCIndex}][indicaciones]" class="form-control form-control-sm" maxlength="300" placeholder="Ej: después de las comidas"></td>
                 <td class="text-center">
                     <button type="button" class="btn btn-danger btn-sm btn-eliminar-item-hc" data-id="${renglonHCIndex}">
                         <i class="fas fa-trash"></i>
@@ -80,7 +117,7 @@ $(document).ready(function() {
 
         // Resetear selectores de fármacos superiores
         $('#buscadorMedicamento_hc').val(null).trigger('change');
-        $('#tempCantidad_hc').val(1);
+        $('#cuerpoFormula_hc tr:last input:first').trigger('focus');
     });
 
     // Evento para eliminar medicamentos de la tabla en HC
@@ -89,7 +126,7 @@ $(document).ready(function() {
         $(`#renglon_hc_${id}`).remove();
 
         if ($('#cuerpoFormula_hc tr').length === 0) {
-            $('#cuerpoFormula_hc').html('<tr id="filaVacia_hc"><td colspan="4" class="text-center text-muted py-3">No se han recetado medicamentos en esta consulta aún.</td></tr>');
+            $('#cuerpoFormula_hc').html('<tr id="filaVacia_hc"><td colspan="8" class="text-center text-muted py-3">No se han recetado medicamentos en esta consulta aún.</td></tr>');
         }
     });
 
@@ -137,11 +174,13 @@ $(document).ready(function() {
                     data: datosFormulario,
                     success: function(res) {
                         if (res.status === 'success') {
+                            const docs = res.documentos_html || '';
                             Swal.fire({
                                 title: '¡Atención Guardada!',
-                                text: res.message,
+                                html: res.message + (docs ? '<hr><p class="mb-2">Imprimir para entregar al paciente:</p><div>' + docs + '</div>' : ''),
                                 icon: 'success',
-                                confirmButtonText: 'Aceptar'
+                                confirmButtonText: docs ? 'Terminar' : 'Aceptar',
+                                allowOutsideClick: !docs
                             }).then(() => {
                                 window.location.href = 'panel_medico.php';
                             });
