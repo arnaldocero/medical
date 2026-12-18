@@ -18,8 +18,10 @@ try {
     require_once 'config/roles.php';
     require_once 'config/rips.php';
     $rolesMedicos = obtenerRolesMedicos($pdo);
+    $cupo = cupoClinica($pdo, 'medicos');
 } catch (Exception $e) {
     $especialidades = [];
+    $cupo = ['usados' => 0, 'maximo' => null];
 }
 ?>
 
@@ -31,7 +33,8 @@ try {
                     <h1><i class="fas fa-user-md"></i> Gestión de Personal Médico</h1>
                 </div>
                 <div class="col-sm-6 text-right">
-                    <button class="btn btn-success" data-toggle="modal" data-target="#modalMedico" id="btnNuevoMedico">
+                    <?= htmlCupo($cupo, 'medicos') ?>
+                    <button class="btn btn-success" <?= cupoLleno($cupo) ? 'disabled' : '' ?> data-toggle="modal" data-target="#modalMedico" id="btnNuevoMedico">
                         <i class="fas fa-plus"></i> Registrar Médico
                     </button>
                 </div>

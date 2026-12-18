@@ -31,6 +31,7 @@ $stmt = $pdo->prepare("
 ");
 $stmt->execute([$_SESSION['clinica']]);
 $usuarios = $stmt->fetchAll();
+$cupo = cupoClinica($pdo, 'usuarios');
 ?>
 
 <div class="content-wrapper">
@@ -39,8 +40,9 @@ $usuarios = $stmt->fetchAll();
             <div class="row mb-2">
                 <div class="col-sm-6"><h1>Gestión de Personal Interno</h1></div>
                 <div class="col-sm-6 text-right">
+                    <?= htmlCupo($cupo, 'usuarios') ?>
                     <?php if (puedeUsuarios('crear')): ?>
-                        <button class="btn btn-success" data-toggle="modal" data-target="#modalUsuario">
+                        <button class="btn btn-success" <?= cupoLleno($cupo) ? 'disabled' : '' ?> data-toggle="modal" data-target="#modalUsuario">
                             <i class="fas fa-plus"></i> Nuevo Usuario
                         </button>
                     <?php endif; ?>

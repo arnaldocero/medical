@@ -98,6 +98,13 @@ try {
 
         $pdo->beginTransaction();
 
+        $cupo = cupoClinica($pdo, 'medicos', true);
+        if (cupoLleno($cupo)) {
+            $pdo->rollBack();
+            echo json_encode(["status" => "warning", "message" => mensajeCupoLleno($cupo, 'medicos')]);
+            exit();
+        }
+
         // Validar unicidad de credenciales
         $stmtCheck = $pdo->prepare("SELECT id FROM usuarios_clinicas WHERE (usuario = ? OR email = ?) LIMIT 1");
         $stmtCheck->execute([$usuario, $email]);
@@ -171,6 +178,10 @@ try {
         // Solo médicos de la sede de trabajo
         validarUsuarioEnSedeAJAX($pdo, $usuario_id, 'El médico no pertenece a su sede de trabajo.');
         $antesAud = filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, d.tipo_documento, d.numero_documento, d.licencia_medica, d.especialidad, d.universidad_egreso, d.anos_experiencia, d.estado_medico FROM usuarios_clinicas u LEFT JOIN datos_medicos d ON d.usuario_id = u.id WHERE u.id = ?', [$usuario_id]);
+        if (!esRolMedico($antesAud['rol_id'] ?? 0)) {
+            echo json_encode(["status" => "error", "message" => "Este usuario no es un médico. Use Gestión Usuarios."]);
+            exit();
+        }
 
         $pdo->beginTransaction();
 
@@ -236,6 +247,10 @@ try {
         // Solo médicos de la sede de trabajo
         validarUsuarioEnSedeAJAX($pdo, $usuario_id, 'El médico no pertenece a su sede de trabajo.');
         $antesAud = filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, d.tipo_documento, d.numero_documento, d.licencia_medica, d.especialidad, d.universidad_egreso, d.anos_experiencia, d.estado_medico FROM usuarios_clinicas u LEFT JOIN datos_medicos d ON d.usuario_id = u.id WHERE u.id = ?', [$usuario_id]);
+        if (!esRolMedico($antesAud['rol_id'] ?? 0)) {
+            echo json_encode(["status" => "error", "message" => "Este usuario no es un médico. Use Gestión Usuarios."]);
+            exit();
+        }
 
         $pdo->beginTransaction();
 

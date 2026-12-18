@@ -103,8 +103,14 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 
         } else {
             // --- MODO NUEVO (INSERT) ---
+            $cupo = cupoClinica($pdo, 'usuarios', true);
+            if (cupoLleno($cupo)) {
+                $pdo->rollBack();
+                echo json_encode(['status' => 'error', 'message' => mensajeCupoLleno($cupo, 'usuarios')]);
+                exit();
+            }
             $passHash = password_hash($_POST['password'], PASSWORD_DEFAULT);
-            
+
             $sql1 = "INSERT INTO usuarios_clinicas (clinica_id, rol_id, nombre, usuario, email, password, estado, fecha_creacion) 
                      VALUES (?, ?, ?, ?, ?, ?, 1, NOW())";
             $stmt1 = $pdo->prepare($sql1);

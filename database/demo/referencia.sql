@@ -16,7 +16,7 @@ INSERT INTO `permisos` VALUES (1,'infraestructura.centros','Ver y gestionar cent
 /*!40000 ALTER TABLE `permisos` ENABLE KEYS */;
 
 /*!40000 ALTER TABLE `planes` DISABLE KEYS */;
-INSERT INTO `planes` VALUES (1,'Basico','Básico',0.00,NULL,1),(2,'Medio','Medio',0.00,NULL,2),(3,'Alto','Alto',0.00,NULL,3);
+INSERT INTO `planes` (`id`,`codigo`,`nombre`,`precio_mensual`,`max_usuarios`,`orden`) VALUES (1,'Basico','Básico',0.00,NULL,1),(2,'Medio','Medio',0.00,NULL,2),(3,'Alto','Alto',0.00,NULL,3);
 /*!40000 ALTER TABLE `planes` ENABLE KEYS */;
 
 /*!40000 ALTER TABLE `rips_catalogos` DISABLE KEYS */;

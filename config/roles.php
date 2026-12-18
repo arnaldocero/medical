@@ -112,3 +112,50 @@ function obtenerRolesPacientes($pdo) {
     return $pdo->query("SELECT id, nombre_rol FROM roles_clinicas WHERE id IN (" . listaSqlRoles(ROLES_PACIENTES) . ") ORDER BY id ASC")
                ->fetchAll(PDO::FETCH_ASSOC);
 }
+
+/**
+ * Cupo de la clínica en 'medicos' o 'usuarios' (personal que no es médico): ['usados' => n, 'maximo' => n|null].
+ * El máximo es la excepción de la clínica (0 = sin límite) o, si no tiene, el de su plan. Lo define el proveedor.
+ * Cuenta los activos de TODAS las sedes; los pacientes no cuentan.
+ * $bloquear: dentro de una transacción, para que dos registros a la vez no pasen del límite.
+ */
+function cupoClinica($pdo, $tipo, $bloquear = false) {
+    [$campo, $plan] = $tipo === 'medicos' ? ['limite_medicos', 'max_medicos'] : ['limite_usuarios', 'max_usuarios'];
+    $clinica = intval($_SESSION['clinica'] ?? 0);
+    $stmt = $pdo->prepare("SELECT $campo AS propio, plan_contratado FROM clientes_clinicas WHERE id = ?" . ($bloquear ? ' FOR UPDATE' : ''));
+    $stmt->execute([$clinica]);
+    $c = $stmt->fetch(PDO::FETCH_ASSOC) ?: ['propio' => null, 'plan_contratado' => null];
+    $maximo = $c['propio'];
+    if ($maximo === null) {
+        $stmt = $pdo->prepare("SELECT $plan FROM planes WHERE codigo = ?");
+        $stmt->execute([$c['plan_contratado']]);
+        $maximo = $stmt->fetchColumn();
+    }
+    $roles = $tipo === 'medicos'
+        ? 'rol_id IN (' . listaSqlRoles(ROLES_MEDICOS) . ')'
+        : 'rol_id NOT IN (' . listaSqlRoles(array_merge(ROLES_MEDICOS, ROLES_PACIENTES)) . ')';
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM usuarios_clinicas WHERE clinica_id = ? AND estado = 1 AND $roles");
+    $stmt->execute([$clinica]);
+    return ['usados' => intval($stmt->fetchColumn()), 'maximo' => intval($maximo) > 0 ? intval($maximo) : null];
+}
+
+function cupoLleno(array $cupo) {
+    return $cupo['maximo'] !== null && $cupo['usados'] >= $cupo['maximo'];
+}
+
+function mensajeCupoLleno(array $cupo, $tipo) {
+    $que = $tipo === 'medicos' ? 'médicos' : 'usuarios';
+    return "Su clínica llegó a su límite: {$cupo['usados']} de {$cupo['maximo']} $que activos. Desactive uno o comuníquese con su proveedor del sistema para ampliarlo.";
+}
+
+/** "3 de 5 médicos" junto al botón de registrar; vacío si la clínica no tiene límite. */
+function htmlCupo(array $cupo, $tipo) {
+    if ($cupo['maximo'] === null) {
+        return '';
+    }
+    $que = $tipo === 'medicos' ? 'médicos' : 'usuarios';
+    $lleno = cupoLleno($cupo);
+    $html = '<span class="badge badge-' . ($lleno ? 'danger' : 'light border') . ' p-2 mr-2" title="Activos en todas las sedes">'
+        . "{$cupo['usados']} de {$cupo['maximo']} $que</span>";
+    return $lleno ? '<small class="text-muted mr-2">Límite alcanzado: comuníquese con su proveedor para ampliarlo</small>' . $html : $html;
+}

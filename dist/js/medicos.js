@@ -95,9 +95,9 @@ $(document).ready(function () {
             dataType: 'json',
             success: function (res) {
                 if (res.status === 'success') {
-                    Swal.fire('¡Éxito!', res.message, 'success');
                     $('#modalMedico').modal('hide');
-                    tabla.ajax.reload(null, false); 
+                    // Se recarga la página para actualizar también el cupo ("3 de 5 médicos")
+                    Swal.fire('¡Éxito!', res.message, 'success').then(() => location.reload());
                 } else {
                     Swal.fire('Atención', res.message, 'warning');
                 }
@@ -131,8 +131,7 @@ $(document).ready(function () {
                     dataType: 'json',
                     success: function (res) {
                         if (res.status === 'success') {
-                            Swal.fire('Eliminado', res.message, 'success');
-                            tabla.ajax.reload(null, false);
+                            Swal.fire('Eliminado', res.message, 'success').then(() => location.reload());
                         } else {
                             Swal.fire('Error', res.message, 'error');
                         }
