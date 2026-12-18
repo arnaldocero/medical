@@ -85,8 +85,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $stmtX = $campo === 'documento' ? $stmtDoc : $stmtRep;
             $stmtX->execute($campo === 'documento' ? [$valor, intval($idUsuario)] : [$valor, $valor, intval($idUsuario)]);
             if ($rep = $stmtX->fetch(PDO::FETCH_ASSOC)) {
-                $deQuien = intval($rep['clinica_id']) === intval($_SESSION['clinica']) && !intval($rep['estado']) ? 'lo tiene un usuario desactivado de su clínica' : 'ya está en uso';
-                throw new Exception("$titulo \"$valor\" $deQuien. Escriba otro.");
+                $deQuien = intval($rep['clinica_id']) === intval($_SESSION['clinica']) && !intval($rep['estado']) ? 'lo tiene un usuario desactivado de su clínica. Reactívelo con el botón Inactivos o escriba otro.' : 'ya está en uso. Escriba otro.';
+                throw new Exception("$titulo \"$valor\" $deQuien");
             }
         }
 

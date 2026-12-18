@@ -114,13 +114,13 @@ $(document).ready(function () {
         const id = $(this).data('id');
 
         Swal.fire({
-            title: '¿Está seguro de eliminar al médico?',
-            text: "Esta acción borrará la cuenta de usuario y su registro médico permanente.",
+            title: '¿Desactivar al médico?',
+            text: "Dejará de entrar al sistema. Sus historias y citas se conservan, y puede reactivarlo desde Inactivos.",
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#3085d6',
             cancelButtonColor: '#d33',
-            confirmButtonText: 'Sí, eliminar',
+            confirmButtonText: 'Sí, desactivar',
             cancelButtonText: 'Cancelar'
         }).then((result) => {
             if (result.isConfirmed) {
@@ -131,7 +131,7 @@ $(document).ready(function () {
                     dataType: 'json',
                     success: function (res) {
                         if (res.status === 'success') {
-                            Swal.fire('Eliminado', res.message, 'success').then(() => location.reload());
+                            Swal.fire('Desactivado', res.message, 'success').then(() => location.reload());
                         } else {
                             Swal.fire('Error', res.message, 'error');
                         }

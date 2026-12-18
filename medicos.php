@@ -18,11 +18,15 @@ try {
     require_once 'config/roles.php';
     require_once 'config/rips.php';
     $rolesMedicos = obtenerRolesMedicos($pdo);
+    require_once 'config/inactivos.php';
     $cupo = cupoClinica($pdo, 'medicos');
+    $inactivos = obtenerInactivos($pdo, 'medicos');
 } catch (Exception $e) {
     $especialidades = [];
     $cupo = ['usados' => 0, 'maximo' => null];
+    $inactivos = [];
 }
+$tipoInactivos = 'medicos';
 ?>
 
 <div class="content-wrapper">
@@ -34,6 +38,7 @@ try {
                 </div>
                 <div class="col-sm-6 text-right">
                     <?= htmlCupo($cupo, 'medicos') ?>
+                    <button class="btn btn-outline-secondary" data-toggle="modal" data-target="#modalInactivos"><i class="fas fa-user-slash"></i> Inactivos (<?= count($inactivos) ?>)</button>
                     <button class="btn btn-success" <?= cupoLleno($cupo) ? 'disabled' : '' ?> data-toggle="modal" data-target="#modalMedico" id="btnNuevoMedico">
                         <i class="fas fa-plus"></i> Registrar Médico
                     </button>
@@ -166,5 +171,7 @@ try {
 
 <?php include 'layout/modal_sedes.php'; ?>
 
+<?php include 'layout/modal_inactivos.php'; ?>
 <?php include 'layout/footer.php'; ?>
+<script src="<?= versionArchivo('dist/js/inactivos.js') ?>"></script>
 <!-- Llama al script al final para garantizar que escuche los eventos correctos -->

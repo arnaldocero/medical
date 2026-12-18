@@ -9,6 +9,7 @@ require_once 'config/db.php';
 require_once 'config/security.php';
 require_once 'config/roles.php';
 require_once 'config/login_seguridad.php';
+require_once 'config/inactivos.php';
 
 include 'layout/header.php'; 
 include 'layout/nav.php'; 
@@ -33,6 +34,8 @@ $stmt = $pdo->prepare("
 $stmt->execute([$_SESSION['clinica']]);
 $usuarios = $stmt->fetchAll();
 $cupo = cupoClinica($pdo, 'usuarios');
+$tipoInactivos = 'usuarios';
+$inactivos = puedeUsuarios('crear') ? obtenerInactivos($pdo, 'usuarios') : [];
 ?>
 
 <div class="content-wrapper">
@@ -43,6 +46,7 @@ $cupo = cupoClinica($pdo, 'usuarios');
                 <div class="col-sm-6 text-right">
                     <?= htmlCupo($cupo, 'usuarios') ?>
                     <?php if (puedeUsuarios('crear')): ?>
+                        <button class="btn btn-outline-secondary" data-toggle="modal" data-target="#modalInactivos"><i class="fas fa-user-slash"></i> Inactivos (<?= count($inactivos) ?>)</button>
                         <button class="btn btn-success" <?= cupoLleno($cupo) ? 'disabled' : '' ?> data-toggle="modal" data-target="#modalUsuario">
                             <i class="fas fa-plus"></i> Nuevo Usuario
                         </button>
@@ -238,4 +242,6 @@ $cupo = cupoClinica($pdo, 'usuarios');
 
 <?php include 'layout/modal_sedes.php'; ?>
 
+<?php if (puedeUsuarios('crear')) { include 'layout/modal_inactivos.php'; } ?>
 <?php include 'layout/footer.php'; ?>
+<script src="<?= versionArchivo('dist/js/inactivos.js') ?>"></script>

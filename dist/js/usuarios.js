@@ -71,13 +71,13 @@ $(document).ready(function() {
         const nombre = $(this).data('nombre');
 
         Swal.fire({
-            title: `¿Eliminar a ${nombre}?`,
-            text: "El usuario será desactivado del sistema",
+            title: `¿Desactivar a ${nombre}?`,
+            text: "Dejará de entrar al sistema. Puede reactivarlo desde Inactivos.",
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#d33',
             cancelButtonColor: '#3085d6',
-            confirmButtonText: 'Sí, eliminar',
+            confirmButtonText: 'Sí, desactivar',
             cancelButtonText: 'Cancelar'
         }).then((result) => {
             if (result.isConfirmed) {
@@ -88,7 +88,7 @@ $(document).ready(function() {
                     dataType: 'json',
                     success: function(res) {
                         if (res.status === 'success') {
-                            Swal.fire('¡Eliminado!', res.message, 'success').then(() => {
+                            Swal.fire('¡Desactivado!', res.message, 'success').then(() => {
                                 location.reload();
                             });
                         }

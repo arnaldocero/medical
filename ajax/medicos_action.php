@@ -110,7 +110,7 @@ try {
         $stmtCheck->execute([$usuario, $email]);
         if ($stmtCheck->fetch()) {
             $pdo->rollBack();
-            echo json_encode(["status" => "warning", "message" => "El usuario o correo electrónico ya existen en el sistema."]);
+            echo json_encode(["status" => "warning", "message" => "El usuario o correo electrónico ya existen en el sistema. Si es un médico desactivado, reactívelo con el botón Inactivos."]);
             exit();
         }
 
@@ -119,7 +119,7 @@ try {
         $stmtCheckLic->execute([$licencia_medica]);
         if ($stmtCheckLic->fetch()) {
             $pdo->rollBack();
-            echo json_encode(["status" => "warning", "message" => "El número de licencia médica ya se encuentra registrado."]);
+            echo json_encode(["status" => "warning", "message" => "El número de licencia médica ya se encuentra registrado. Si es un médico desactivado, reactívelo con el botón Inactivos."]);
             exit();
         }
 
