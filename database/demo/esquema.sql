@@ -1,4 +1,4 @@
--- Estructura completa de Medical Creations (migraciones 001 a 016 incluidas) para el ambiente de DEMOSTRACIÓN.
+-- Estructura completa de Medical Creations (migraciones 001 a 017 incluidas) para el ambiente de DEMOSTRACIÓN.
 -- Generado desde la base de pruebas; la carga scripts/demo/crear_demo.php. No contiene datos de personas.
 
 
@@ -1133,6 +1133,7 @@ CREATE TABLE `usuarios_clinicas` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `clinica_id` int(11) NOT NULL,
   `rol_id` int(11) NOT NULL,
+  `medico_asistido_id` int(11) DEFAULT NULL,
   `nombre` varchar(150) NOT NULL,
   `usuario` varchar(50) NOT NULL,
   `email` varchar(100) DEFAULT NULL,
@@ -1147,6 +1148,7 @@ CREATE TABLE `usuarios_clinicas` (
   PRIMARY KEY (`id`),
   KEY `clinica_id` (`clinica_id`),
   KEY `rol_id` (`rol_id`),
+  KEY `idx_medico_asistido` (`medico_asistido_id`),
   CONSTRAINT `usuarios_clinicas_ibfk_1` FOREIGN KEY (`clinica_id`) REFERENCES `clientes_clinicas` (`id`) ON DELETE CASCADE,
   CONSTRAINT `usuarios_clinicas_ibfk_2` FOREIGN KEY (`rol_id`) REFERENCES `roles_clinicas` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

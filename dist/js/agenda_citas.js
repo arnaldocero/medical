@@ -41,6 +41,9 @@ $(document).ready(function() {
                     // Inyectar consultorios y habilitar campos dependientes
                     $('#consultorio_id').html(options).attr('disabled', false);
                     $('#medico_id').attr('disabled', false); 
+                    // Con un solo médico (consultorio pequeño o asistente) queda elegido
+                    const medicos = $('#medico_id option').filter(function () { return this.value; });
+                    if (medicos.length === 1) $('#medico_id').val(medicos.val()).trigger('change');
                 } else {
                     Swal.fire('Atención', 'Esta sede no cuenta con consultorios activos configurados.', 'warning');
                 }

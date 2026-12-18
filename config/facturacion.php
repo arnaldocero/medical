@@ -7,6 +7,7 @@
  * - Consultas y procedimientos ligados a una cita del paciente en la sede, sin facturar.
  * - Campos del sector salud para la factura electrónica (Documento Técnico 2).
  */
+require_once __DIR__ . '/asistente.php';
 
 /** Condición SQL: la cita no está cobrada en una factura vigente (si la factura se anuló, se puede facturar de nuevo). */
 function sqlCitaSinFacturar(string $columna): string
@@ -88,7 +89,7 @@ function emitirFactura(PDO $pdo, int $clinicaId, int $centroId, array $d): array
     // 3. Líneas: precios del servidor y cada consulta/procedimiento sobre una cita sin facturar
     $stmtServ = $pdo->prepare("SELECT id, codigo_cups, tipo_rips FROM servicios WHERE id = ? AND clinica_id = ? AND estado = 1");
     $stmtCita = $pdo->prepare("SELECT id FROM citas_medicas WHERE id = ? AND paciente_id = ? AND clinica_id = ? AND centro_id = ? AND estado <> 'Cancelada'
-                               AND " . sqlCitaSinFacturar('citas_medicas.id') . " FOR UPDATE");
+                               AND " . sqlCitaSinFacturar('citas_medicas.id') . ' AND ' . sqlMedicoAsistido('citas_medicas.medico_id') . " FOR UPDATE");
     $lineas = [];
     $consultasPorCita = [];
     $subtotal = 0.00;
@@ -103,6 +104,9 @@ function emitirFactura(PDO $pdo, int $clinicaId, int $centroId, array $d): array
         }
         if ($servicio['tipo_rips'] !== 'otro' && !$citaLinea) {
             throw new Exception("El servicio {$servicio['codigo_cups']} es una consulta o procedimiento: debe facturarse sobre una cita del paciente.");
+        }
+        if (!$citaLinea && esAsistente()) {
+            throw new Exception("Elija la cita de su médico a la que corresponde {$servicio['codigo_cups']}.");
         }
         if ($citaLinea) {
             $stmtCita->execute([$citaLinea, $pacienteId, $clinicaId, $centroId]);

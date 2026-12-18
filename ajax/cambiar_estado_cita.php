@@ -34,7 +34,7 @@ try {
     // 4. Ejecutar la actualización resguardando la clínica actual
     $sql = "UPDATE citas_medicas 
             SET estado = ?, fecha_actualizacion = CURRENT_TIMESTAMP 
-            WHERE id = ? AND clinica_id = ? AND " . sqlEnSedes('centro_id');
+            WHERE id = ? AND clinica_id = ? AND " . sqlEnSedes('centro_id') . ' AND ' . sqlMedicoAsistido('medico_id');
     
     $antesAud = filaAuditoria($pdo, 'SELECT estado FROM citas_medicas WHERE id = ? AND clinica_id = ?', [$cita_id, $clinica_id]);
     $stmt = $pdo->prepare($sql);

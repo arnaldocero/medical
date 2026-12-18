@@ -7,7 +7,7 @@
  */
 session_start();
 require_once 'config/auth.php';
-protegerPagina(['medico.panel', 'pacientes.gestionar']);
+protegerPagina(permisosVerHistoria());
 require_once 'config/db.php';
 require_once 'config/impresion.php';
 require_once 'config/formulas.php';

@@ -115,6 +115,7 @@ try {
                                     <i class="fas fa-unlock"></i>
                                 </button>
                                 <?php endif; ?>
+                                <?php if (!esAsistente()): ?>
                                 <button class="btn btn-info btn-sm btnHistorial shadow-sm" data-id="<?= $p['id'] ?>" data-nombre="<?= htmlspecialchars($p['nombre']) ?>" title="Ver Historial Clínico">
                                     <i class="fas fa-notes-medical"></i>
                                 </button>
@@ -122,6 +123,7 @@ try {
                                 <a href="expediente_digital.php?paciente_id=<?= $p['usuario_id'] ?>" class="btn btn-sm bg-indigo shadow-sm" title="Ver Expediente Digital / Anexos">
                                     <i class="fas fa-folder-open"></i>
                                 </a>
+                                <?php endif; ?>
 
                                 <!-- CLASE MODIFICADA: btnEditarPaciente -->
                                 <button class="btn btn-warning btn-sm btnEditarPaciente shadow-sm" 
@@ -149,6 +151,7 @@ try {
                                     <i class="fas fa-edit"></i>
                                 </button>
                                 
+                                <?php if (!esAsistente()): ?>
                                 <button class="btn btn-sm btn-outline-info shadow-sm btnAsignarSede" title="Sedes del paciente"
                                         data-id="<?= $p['usuario_id'] ?>" data-nombre="<?= htmlspecialchars($p['nombre']) ?>">
                                     <i class="fas fa-hospital"></i>
@@ -161,6 +164,7 @@ try {
                                         data-nombre="<?= htmlspecialchars($p['nombre']) ?>">
                                     <i class="fas fa-trash"></i>
                                 </button>
+                                <?php endif; ?>
                             </td>
                         </tr>
                         <?php endforeach; ?>

@@ -147,6 +147,16 @@ if ($nombreUsuario === '') {
         </li>
         <?php endif; ?>
 
+        <!-- El médico crea a su propio asistente de recepción -->
+        <?php if (esRolMedico($_SESSION['rol'] ?? 0) && tienePermiso('medico.panel')): ?>
+        <li class="nav-item">
+          <a href="mi_asistente.php" class="nav-link">
+            <i class="nav-icon fas fa-user-nurse text-info"></i>
+            <p>Mi asistente</p>
+          </a>
+        </li>
+        <?php endif; ?>
+
         <!-- CATEGORÍA: PARTICULAR (primero se cobra, después se atiende) -->
         <?php if (tienePermiso('particular.admision')): ?>
         <li class="nav-item">

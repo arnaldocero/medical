@@ -5,7 +5,7 @@
  */
 session_start();
 require_once 'config/auth.php';
-protegerPagina(['medico.panel', 'pacientes.gestionar', 'farmacia.crear_formula', 'farmacia.despachar']);
+protegerPagina(array_merge(permisosVerHistoria(), ['farmacia.crear_formula', 'farmacia.despachar']));
 require_once 'config/db.php';
 require_once 'config/impresion.php';
 require_once 'config/formulas.php';

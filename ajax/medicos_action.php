@@ -261,9 +261,14 @@ try {
         $stmtDelMed = $pdo->prepare("UPDATE datos_medicos SET estado_medico = 0 WHERE usuario_id = ?");
         $stmtDelMed->execute([$usuario_id]);
 
+        // Su asistente deja de tener acceso y libera el cupo de usuarios
+        $stmtAsi = $pdo->prepare("UPDATE usuarios_clinicas SET estado = 0, remember_token = NULL WHERE medico_asistido_id = ? AND clinica_id = ? AND estado = 1");
+        $stmtAsi->execute([$usuario_id, $clinica_id]);
+        $conAsistente = $stmtAsi->rowCount() > 0;
+
         $pdo->commit();
-        auditar($pdo, 'medico', 'desactivar', $usuario_id, "Desactivó al médico {$antesAud['nombre']}", $antesAud, filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, d.tipo_documento, d.numero_documento, d.licencia_medica, d.especialidad, d.universidad_egreso, d.anos_experiencia, d.estado_medico FROM usuarios_clinicas u LEFT JOIN datos_medicos d ON d.usuario_id = u.id WHERE u.id = ?', [$usuario_id]));
-        echo json_encode(["status" => "success", "message" => "El profesional médico ha sido desactivado del sistema correctamente."]);
+        auditar($pdo, 'medico', 'desactivar', $usuario_id, "Desactivó al médico {$antesAud['nombre']}" . ($conAsistente ? ' y a su asistente' : ''), $antesAud, filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, d.tipo_documento, d.numero_documento, d.licencia_medica, d.especialidad, d.universidad_egreso, d.anos_experiencia, d.estado_medico FROM usuarios_clinicas u LEFT JOIN datos_medicos d ON d.usuario_id = u.id WHERE u.id = ?', [$usuario_id]));
+        echo json_encode(["status" => "success", "message" => "El profesional médico ha sido desactivado del sistema correctamente." . ($conAsistente ? ' Su asistente también quedó desactivado.' : '')]);
         exit();
     }
 

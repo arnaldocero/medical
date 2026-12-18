@@ -41,6 +41,10 @@ function iniciarSesionUsuario($pdo, array $usuario) {
     $_SESSION['nombre'] = $usuario['nombre'];
     $_SESSION['rol'] = $usuario['rol_id'];
     $_SESSION['clinica'] = $usuario['clinica_id'];
+    unset($_SESSION['medico_asistido']);
+    if (!empty($usuario['medico_asistido_id'])) {
+        $_SESSION['medico_asistido'] = intval($usuario['medico_asistido_id']);
+    }
 
     cargarPermisosUsuario($pdo, $usuario['rol_id']);
     try {
@@ -107,6 +111,11 @@ function restaurarSesionDesdeCookie($pdo) {
     if (!$usuario || empty($usuario['remember_token'])
         || !hash_equals($usuario['remember_token'], hash('sha256', $token))) {
         borrarTokenRecordarme($pdo);
+        return false;
+    }
+
+    if (!empty($usuario['medico_asistido_id']) && !asistenteVigente($pdo, $usuarioId, intval($usuario['medico_asistido_id']))) {
+        borrarTokenRecordarme($pdo, $usuarioId);
         return false;
     }
 

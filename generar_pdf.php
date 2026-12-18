@@ -33,7 +33,7 @@ $stmtF = $pdo->prepare("SELECT
                         LEFT JOIN pacientes_datos pd ON u.id = pd.usuario_id
                         LEFT JOIN contratos c ON f.contrato_id = c.id
                         LEFT JOIN eps e ON c.eps_id = e.id
-                        WHERE f.id = ? AND f.clinica_id = ? AND " . sqlEnSedes('f.centro_id'));
+                        WHERE f.id = ? AND f.clinica_id = ? AND " . sqlEnSedes('f.centro_id') . ' AND ' . sqlFacturaAsistida('f.id'));
 $stmtF->execute([$factura_id, $clinica_id]);
 $factura = $stmtF->fetch(PDO::FETCH_ASSOC);
 

@@ -66,7 +66,7 @@ try {
                                LEFT JOIN servicios s ON s.id = cm.servicio_id
                                LEFT JOIN usuarios_clinicas um ON um.id = cm.medico_id
                                WHERE cm.paciente_id = ? AND cm.clinica_id = ? AND cm.centro_id = ? AND cm.estado <> 'Cancelada'
-                                 AND cm.fecha_cita >= CURDATE() AND " . sqlCitaSinFacturar('cm.id') . "
+                                 AND cm.fecha_cita >= CURDATE() AND " . sqlCitaSinFacturar('cm.id') . ' AND ' . sqlMedicoAsistido('cm.medico_id') . "
                                ORDER BY cm.fecha_cita, cm.hora_inicio LIMIT 20");
         $stmt->execute([$pacienteId, $clinica_id, $centro_id]);
         $citas = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -100,6 +100,7 @@ try {
             // Atención inmediata: se crea la cita de una vez, con el paciente ya en sala
             $medicoId = intval($_POST['medico_id'] ?? 0);
             $consultorioId = intval($_POST['consultorio_id'] ?? 0);
+            validarMedicoAsistidoAJAX($medicoId);
             if (!$medicoId || !$consultorioId || !esRolMedico((int) $pdo->query("SELECT rol_id FROM usuarios_clinicas WHERE id = $medicoId")->fetchColumn())
                 || !usuarioEnSede($pdo, $medicoId, $centro_id) || !consultorioEnSede($pdo, $consultorioId, $centro_id)) {
                 throw new Exception('Elija un médico y un consultorio de esta sede.');
@@ -113,7 +114,7 @@ try {
             $estadoCita = 'En Sala';
         } else {
             $citaId = intval($_POST['cita_id'] ?? 0);
-            $stmt = $pdo->prepare("SELECT * FROM citas_medicas WHERE id = ? AND paciente_id = ? AND clinica_id = ? AND centro_id = ? AND estado <> 'Cancelada' FOR UPDATE");
+            $stmt = $pdo->prepare("SELECT * FROM citas_medicas WHERE id = ? AND paciente_id = ? AND clinica_id = ? AND centro_id = ? AND estado <> 'Cancelada' AND " . sqlMedicoAsistido('medico_id') . " FOR UPDATE");
             $stmt->execute([$citaId, $pacienteId, $clinica_id, $centro_id]);
             $cita = $stmt->fetch(PDO::FETCH_ASSOC);
             if (!$cita) {
@@ -154,7 +155,7 @@ try {
                                       (SELECT cm.estado FROM factura_detalles fd INNER JOIN citas_medicas cm ON cm.id = fd.cita_id WHERE fd.factura_id = f.id LIMIT 1) AS estado_cita,
                                       (SELECT fe.estado FROM fe_documentos fe WHERE fe.factura_id = f.id AND fe.nota_id IS NULL ORDER BY fe.id DESC LIMIT 1) AS estado_dian
                                FROM facturas f INNER JOIN usuarios_clinicas u ON u.id = f.paciente_id
-                               WHERE f.clinica_id = ? AND f.centro_id = ? AND f.contrato_id IS NULL AND DATE(f.fecha_emision) = CURDATE()
+                               WHERE f.clinica_id = ? AND f.centro_id = ? AND f.contrato_id IS NULL AND DATE(f.fecha_emision) = CURDATE() AND " . sqlFacturaAsistida('f.id') . "
                                ORDER BY f.id DESC");
         $stmt->execute([$clinica_id, $centro_id]);
         $filas = $stmt->fetchAll(PDO::FETCH_ASSOC);

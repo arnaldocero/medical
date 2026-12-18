@@ -40,6 +40,9 @@ if (isset($_SESSION['id'])) {
         <?php if (isset($_GET['suspendida'])): ?>
         <div class="alert alert-warning small">El acceso de su clínica está suspendido. Comuníquese con su proveedor del sistema.</div>
         <?php endif; ?>
+        <?php if (isset($_GET['asistente'])): ?>
+        <div class="alert alert-warning small">Su acceso como asistente fue desactivado. Consulte con su médico.</div>
+        <?php endif; ?>
         <div class="input-group mb-3">
           <input type="text" id="usuario" name="usuario" class="form-control" placeholder="Usuario o Email" required>
           <div class="input-group-append">

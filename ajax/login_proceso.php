@@ -58,6 +58,11 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             echo json_encode(['status' => 'error', 'message' => 'El acceso de su clínica está suspendido. Comuníquese con su proveedor del sistema.']);
             exit();
         }
+        // Asistente: solo entra mientras su médico siga activo
+        if (!empty($usuario['medico_asistido_id']) && !asistenteVigente($pdo, intval($usuario['id']), intval($usuario['medico_asistido_id']))) {
+            echo json_encode(['status' => 'error', 'message' => 'El médico con el que trabaja ya no está activo. Consulte con el administrador.']);
+            exit();
+        }
         limpiarFallosCuenta($pdo, $usuario['id']);
         registrarIntentoLogin($pdo, $usuario['id'], $userOrEmail, true);
 

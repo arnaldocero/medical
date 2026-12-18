@@ -14,6 +14,7 @@
 if (!defined('ROL_ADMIN')) {
     define('ROL_ADMIN', 1);
 }
+require_once __DIR__ . '/asistente.php';
 
 function esAdmin() {
     return isset($_SESSION['rol']) && intval($_SESSION['rol']) === ROL_ADMIN;
@@ -32,7 +33,8 @@ function obtenerSedesUsuario($pdo) {
                                INNER JOIN asignacion_centros a ON a.centro_id = c.id
                                WHERE a.usuario_id = ? AND c.clinica_id = ? AND c.estado = 1
                                ORDER BY c.nombre_centro ASC");
-        $stmt->execute([$_SESSION['id'], $_SESSION['clinica']]);
+        // El asistente de un médico trabaja en las sedes de su médico
+        $stmt->execute([medicoAsistidoId() ?? $_SESSION['id'], $_SESSION['clinica']]);
     }
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }

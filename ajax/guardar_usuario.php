@@ -48,6 +48,13 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 echo json_encode(['status' => 'error', 'message' => 'Este usuario no se puede editar desde Gestión Usuarios.']);
                 exit();
             }
+            // El asistente de un médico tiene permisos fijos: otro rol no le daría más acceso y confundiría
+            $stmtAsi = $pdo->prepare('SELECT medico_asistido_id FROM usuarios_clinicas WHERE id = ?');
+            $stmtAsi->execute([$idUsuario]);
+            if ($stmtAsi->fetchColumn() && intval($_POST['rol_id']) !== intval($rolActual)) {
+                echo json_encode(['status' => 'error', 'message' => 'Es el asistente de un médico y su rol no se cambia. Desactívelo y cree un usuario nuevo con el otro rol.']);
+                exit();
+            }
         }
 
         $antesAud = $idUsuario ? filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, p.tipo_documento, p.documento_identidad, p.telefono, p.direccion, p.cargo FROM usuarios_clinicas u LEFT JOIN perfiles_usuarios p ON p.usuario_id = u.id WHERE u.id = ?', [$idUsuario]) : null;

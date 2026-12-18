@@ -63,7 +63,7 @@ try {
                                LEFT JOIN servicios s ON s.id = cm.servicio_id
                                LEFT JOIN usuarios_clinicas um ON um.id = cm.medico_id
                                WHERE cm.paciente_id = ? AND cm.clinica_id = ? AND cm.centro_id = ? AND cm.estado <> 'Cancelada'
-                                 AND " . sqlCitaSinFacturar('cm.id') . "
+                                 AND " . sqlCitaSinFacturar('cm.id') . ' AND ' . sqlMedicoAsistido('cm.medico_id') . "
                                ORDER BY cm.fecha_cita DESC, cm.hora_inicio DESC
                                LIMIT 50");
         $stmt->execute([$paciente_id, $clinica_id, sedeActual() ?? 0]);
@@ -177,7 +177,7 @@ try {
                                 INNER JOIN usuarios_clinicas u ON f.paciente_id = u.id
                                 LEFT JOIN contratos c ON f.contrato_id = c.id
                                 LEFT JOIN eps e ON c.eps_id = e.id
-                                WHERE f.id = ? AND f.clinica_id = ? AND " . sqlEnSedes('f.centro_id'));
+                                WHERE f.id = ? AND f.clinica_id = ? AND " . sqlEnSedes('f.centro_id') . ' AND ' . sqlFacturaAsistida('f.id'));
         $stmtF->execute([$factura_id, $clinica_id]);
         $factura = $stmtF->fetch(PDO::FETCH_ASSOC);
 

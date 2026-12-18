@@ -90,6 +90,11 @@ function validarPacienteDatosAJAX($pdo, $idPaciente, $clinica_id) {
     return intval($usuarioId);
 }
 
+// El asistente de un médico registra y edita pacientes, pero no los desactiva ni ve su historia
+if (esAsistente() && in_array($action, ['eliminar', 'obtener_historial'], true)) {
+    responderErrorSede('No tiene permiso para esta acción.');
+}
+
 switch ($action) {
 
     // Vincular a la sede actual un paciente ya registrado en otra sede de la clínica

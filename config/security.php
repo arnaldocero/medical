@@ -39,6 +39,10 @@ function mensajeErrorInterno($e) {
  */
 
 function cargarPermisosUsuario($pdo, $rol_id) {
+    if (esAsistente()) {
+        $_SESSION['permisos'] = PERMISOS_ASISTENTE;
+        return;
+    }
     $_SESSION['permisos'] = [];
     try {
         // La versión de la clínica si cambió los permisos del rol; si no, la plantilla

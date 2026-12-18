@@ -18,7 +18,7 @@ if ($sede) {
     $stmt->execute([$clinica_id]);
     $servicios = $stmt->fetchAll(PDO::FETCH_ASSOC);
     $stmt = $pdo->prepare("SELECT u.id, u.nombre FROM usuarios_clinicas u INNER JOIN asignacion_centros a ON a.usuario_id = u.id AND a.centro_id = ?
-                           WHERE u.clinica_id = ? AND u.estado = 1 AND u.rol_id IN (" . listaSqlRoles(ROLES_MEDICOS) . ") ORDER BY u.nombre");
+                           WHERE u.clinica_id = ? AND u.estado = 1 AND u.rol_id IN (" . listaSqlRoles(ROLES_MEDICOS) . ") AND " . sqlMedicoAsistido('u.id') . " ORDER BY u.nombre");
     $stmt->execute([$sede, $clinica_id]);
     $medicos = $stmt->fetchAll(PDO::FETCH_ASSOC);
     $stmt = $pdo->prepare("SELECT id, nombre_consultorio FROM consultorios WHERE centro_id = ? AND estado = 1 ORDER BY nombre_consultorio");

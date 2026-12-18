@@ -41,6 +41,7 @@ switch ($action) {
                 exit;
             }
             validarSedeAJAX($centro_id);
+            validarMedicoAsistidoAJAX($medico_id);
     
             // VALIDACIÓN DE FECHA PASADA: Comparación estricta de formato de fecha Y-m-d
             $hoy = date('Y-m-d');
@@ -201,6 +202,7 @@ switch ($action) {
 
         // Sede, paciente, médico y consultorio deben corresponder a la sede de la cita
         validarSedeAJAX($centro_id);
+        validarMedicoAsistidoAJAX($medico_id);
         if (!usuarioEnSede($pdo, $paciente_id, $centro_id)) {
             responderErrorSede('El paciente no está vinculado a esta sede. Vincúlelo desde Gestión Pacientes.');
         }

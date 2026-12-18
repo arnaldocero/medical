@@ -24,7 +24,7 @@ $stmtMedicos = $pdo->prepare("
     FROM usuarios_clinicas u
     INNER JOIN datos_medicos dm ON u.id = dm.usuario_id
     WHERE u.clinica_id = ? AND dm.estado_medico = 1 AND u.estado = 1
-      AND " . sqlUsuarioEnSedes('u.id') . "
+      AND " . sqlUsuarioEnSedes('u.id') . " AND " . sqlMedicoAsistido('u.id') . "
     ORDER BY u.nombre ASC
 ");
 $stmtMedicos->execute([$clinica_id]);

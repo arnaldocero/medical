@@ -19,12 +19,13 @@ $rolesExcluidos = listaSqlRoles(array_merge(ROLES_MEDICOS, ROLES_PACIENTES));
 // Solo el Admin puede asignar el rol Admin
 $rolesPersonal = array_values(array_filter(obtenerRolesPersonal($pdo), fn($r) => puedeTocarRol($r['id'])));
 $stmt = $pdo->prepare("
-    SELECT u.id, u.nombre, u.usuario, u.email, u.estado, u.fecha_creacion, r.nombre_rol, u.rol_id,
+    SELECT u.id, u.nombre, u.usuario, u.email, u.estado, u.fecha_creacion, r.nombre_rol, u.rol_id, ma.nombre AS medico_asistido,
            p.tipo_documento, p.documento_identidad, p.telefono, p.direccion, 
            p.cargo, p.fecha_nacimiento, p.genero, " . sqlEstadoBloqueo('u') . "
     FROM usuarios_clinicas u
     LEFT JOIN roles_clinicas r ON u.rol_id = r.id
     LEFT JOIN perfiles_usuarios p ON u.id = p.usuario_id
+    LEFT JOIN usuarios_clinicas ma ON ma.id = u.medico_asistido_id
     WHERE u.clinica_id = ? AND u.estado = 1 AND u.rol_id NOT IN ($rolesExcluidos)
       AND " . sqlUsuarioEnSedes('u.id') . "
     ORDER BY u.nombre ASC
@@ -78,7 +79,7 @@ $cupo = cupoClinica($pdo, 'usuarios');
                             <td><?= htmlspecialchars($u['usuario']) ?></td>
                             <td><?= !empty($u['cargo']) ? htmlspecialchars($u['cargo']) : '<span class="text-muted">No asignado</span>' ?></td>
                             <td><?= htmlspecialchars($u['email']) ?></td>
-                            <td><?= htmlspecialchars($u['nombre_rol']) ?></td>
+                            <td><?= $u['medico_asistido'] ? 'Asistente de ' . htmlspecialchars($u['medico_asistido']) : htmlspecialchars($u['nombre_rol']) ?></td>
                             <td>
                                 <?php if (!puedeTocarRol($u['rol_id'])): ?>
                                     <span class="badge badge-light border" title="Solo el Administrador puede modificar este usuario"><i class="fas fa-lock"></i> Protegido</span>
@@ -88,7 +89,7 @@ $cupo = cupoClinica($pdo, 'usuarios');
                                     <button class="btn btn-success btn-sm btnDesbloquear" title="Desbloquear cuenta" data-id="<?= $u['id'] ?>" data-nombre="<?= htmlspecialchars($u['nombre']) ?>"><i class="fas fa-unlock"></i></button>
                                 <?php endif; ?>
                                 <!-- Botón Asignar Sede -->
-                                <?php if (puedeUsuarios('asignar_sede')): ?>
+                                <?php if (puedeUsuarios('asignar_sede') && !$u['medico_asistido']): ?>
                                     <button class="btn btn-info btn-sm btnAsignarSede" data-id="<?= $u['id'] ?>" data-nombre="<?= htmlspecialchars($u['nombre']) ?>"><i class="fas fa-hospital"></i></button>
                                 <?php endif; ?>
                                 
@@ -181,7 +182,7 @@ $cupo = cupoClinica($pdo, 'usuarios');
                                         <select class="form-control" name="tipo_doc" required>
                                             <option value="CC">C.C.</option>
                                             <option value="CE">C.E.</option>
-                                            <option value="PP">Pasaporte</option>
+                                            <option value="Pasaporte">Pasaporte</option>
                                         </select>
                                     </div>
                                 </div>

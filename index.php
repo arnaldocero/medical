@@ -19,7 +19,11 @@ require_once 'config/security.php';
 // Determinar el título dinámico según los permisos principales del usuario
 $tituloPanel = "Panel Principal";
 
-if (tienePermiso('usuarios.administrar')) {
+if (esAsistente()) {
+    $stmtMed = $pdo->prepare('SELECT nombre FROM usuarios_clinicas WHERE id = ?');
+    $stmtMed->execute([medicoAsistidoId()]);
+    $tituloPanel = 'Recepción de ' . htmlspecialchars((string) $stmtMed->fetchColumn());
+} elseif (tienePermiso('usuarios.administrar')) {
     $tituloPanel = "Panel de Administración";
 } elseif (tienePermiso('medico.panel')) {
     $tituloPanel = "Panel Médico";

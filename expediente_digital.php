@@ -2,7 +2,7 @@
 session_start();
 // Seguridad: sesión activa (o "Recordarme") + permiso de la pantalla
 require_once 'config/auth.php';
-protegerPagina(['pacientes.gestionar', 'medico.panel']);
+protegerPagina(permisosVerHistoria());
 if (!isset($_SESSION['id'])) { header("Location: login.php"); exit(); }
 
 include 'layout/header.php';

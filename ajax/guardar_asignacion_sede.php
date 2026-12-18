@@ -15,9 +15,10 @@ $usuario_id = intval($_POST['idUsuarioAsignar'] ?? 0);
 $clinica_id = $_SESSION['clinica'];
 $marcadas = array_map('intval', (array) ($_POST['centros'] ?? []));
 
-$stmtU = $pdo->prepare("SELECT rol_id FROM usuarios_clinicas WHERE id = ? AND clinica_id = ?");
+$stmtU = $pdo->prepare("SELECT rol_id, medico_asistido_id FROM usuarios_clinicas WHERE id = ? AND clinica_id = ?");
 $stmtU->execute([$usuario_id, $clinica_id]);
-$rolDestino = $stmtU->fetchColumn();
+$destino = $stmtU->fetch(PDO::FETCH_ASSOC);
+$rolDestino = $destino ? $destino['rol_id'] : false;
 
 if ($rolDestino === false) {
     echo json_encode(['status' => 'error', 'message' => 'Usuario no encontrado.']);
@@ -30,6 +31,14 @@ if (esRolMedico($rolDestino)) {
     requerirPermisoAJAX('pacientes.gestionar');
 } else {
     requerirPermisoAJAX(permisosUsuarios('asignar_sede'));
+}
+
+if (esAsistente()) {
+    responderErrorSede('No tiene permiso para esta acción.');
+}
+if ($destino['medico_asistido_id']) {
+    echo json_encode(['status' => 'warning', 'message' => 'Es el asistente de un médico: trabaja en las mismas sedes de su médico.']);
+    exit();
 }
 
 // Solo el Administrador puede cambiar las sedes de un Administrador
@@ -73,6 +82,10 @@ try {
     // Agregar las nuevas
     foreach ($nuevas as $centro_id) {
         asignarUsuarioASede($pdo, $usuario_id, $centro_id);
+    }
+
+    if (esRolMedico($rolDestino)) {
+        copiarSedesAsistente($pdo, $usuario_id);
     }
 
     $pdo->commit();
