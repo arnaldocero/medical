@@ -27,14 +27,14 @@ try {
         
         // Si no han escrito nada, limitamos a los primeros 100 por rendimiento
         if (empty($search)) {
-            $query = "SELECT id, codigo_cie, descripcion, version, estado FROM diagnosticos ORDER BY codigo_cie ASC LIMIT 100";
+            $query = "SELECT id, codigo_cie, descripcion, version FROM diagnosticos WHERE estado = 1 ORDER BY codigo_cie ASC LIMIT 100";
             $stmt = $pdo->prepare($query);
             $stmt->execute();
         } else {
             // Buscamos coincidencia por código o por descripción de la enfermedad
-            $query = "SELECT id, codigo_cie, descripcion, version, estado 
+            $query = "SELECT id, codigo_cie, descripcion, version 
                       FROM diagnosticos 
-                      WHERE codigo_cie LIKE ? OR descripcion LIKE ? 
+                      WHERE estado = 1 AND (codigo_cie LIKE ? OR descripcion LIKE ?) 
                       ORDER BY codigo_cie ASC LIMIT 150";
             $stmt = $pdo->prepare($query);
             $term = "%$search%";
@@ -45,70 +45,10 @@ try {
         exit();
     }
 
-    // --- ACCIÓN: REGISTRAR DIAGNÓSTICO NUEVO ---
-    if ($action === 'registrar') {
-        $codigo_cie = strtoupper(trim($_POST['codigo_cie'] ?? ''));
-        $descripcion = trim($_POST['descripcion'] ?? '');
-        $version = trim($_POST['version'] ?? 'CIE-10');
-
-        if (empty($codigo_cie) || empty($descripcion)) {
-            echo json_encode(["status" => "warning", "message" => "Código y Descripción son obligatorios."]);
-            exit();
-        }
-
-        // Verificar duplicidad global
-        $stmtCheck = $pdo->prepare("SELECT id FROM diagnosticos WHERE codigo_cie = ?");
-        $stmtCheck->execute([$codigo_cie]);
-        if ($stmtCheck->fetch()) {
-            echo json_encode(["status" => "warning", "message" => "Este código de diagnóstico ya existe en la base de datos global."]);
-            exit();
-        }
-
-        $stmt = $pdo->prepare("INSERT INTO diagnosticos (codigo_cie, descripcion, version, estado) VALUES (?, ?, ?, 1)");
-        $stmt->execute([$codigo_cie, $descripcion, $version]);
-
-        echo json_encode(["status" => "success", "message" => "Diagnóstico incorporado exitosamente."]);
-        exit();
-    }
-
-    // --- ACCIÓN: EDITAR DIAGNÓSTICO ---
-    if ($action === 'editar') {
-        $id = intval($_POST['diagnostico_id'] ?? 0);
-        $codigo_cie = strtoupper(trim($_POST['codigo_cie'] ?? ''));
-        $descripcion = trim($_POST['descripcion'] ?? '');
-        $version = trim($_POST['version'] ?? 'CIE-10');
-
-        if ($id === 0 || empty($codigo_cie) || empty($descripcion)) {
-            echo json_encode(["status" => "warning", "message" => "Parámetros insuficientes."]);
-            exit();
-        }
-
-        // Evitar colisión de códigos con otros registros
-        $stmtCheck = $pdo->prepare("SELECT id FROM diagnosticos WHERE codigo_cie = ? AND id != ?");
-        $stmtCheck->execute([$codigo_cie, $id]);
-        if ($stmtCheck->fetch()) {
-            echo json_encode(["status" => "warning", "message" => "El código ingresado ya está en uso por otro diagnóstico."]);
-            exit();
-        }
-
-        $stmt = $pdo->prepare("UPDATE diagnosticos SET codigo_cie = ?, descripcion = ?, version = ? WHERE id = ?");
-        $stmt->execute([$codigo_cie, $descripcion, $version, $id]);
-
-        echo json_encode(["status" => "success", "message" => "Diagnóstico actualizado correctamente."]);
-        exit();
-    }
-
-    // --- ACCIÓN: CAMBIAR ESTADO ---
-    if ($action === 'estado') {
-        $id = intval($_POST['diagnostico_id'] ?? 0);
-        $nuevo_estado = intval($_POST['nuevo_estado'] ?? 0);
-
-        $stmt = $pdo->prepare("UPDATE diagnosticos SET estado = ? WHERE id = ?");
-        $stmt->execute([$nuevo_estado, $id]);
-
-        echo json_encode(["status" => "success", "message" => "Estado del diagnóstico actualizado."]);
-        exit();
-    }
+    // El catálogo es común a todas las clínicas: solo lo cambia el proveedor desde su panel (HMSadmin)
+    http_response_code(403);
+    echo json_encode(["status" => "error", "message" => "El catálogo de diagnósticos es solo de consulta. Si falta un código o hay un error, comuníquese con su proveedor del sistema."], JSON_UNESCAPED_UNICODE);
+    exit();
 
 } catch (Exception $e) {
     echo json_encode(["status" => "error", "message" => mensajeErrorInterno($e)]);
