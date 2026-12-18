@@ -11,6 +11,7 @@ require_once __DIR__ . '/../config/security.php';
 requerirPermisoAJAX('citas.estados');
 require_once '../config/db.php';
 require_once '../config/agenda.php';
+require_once '../config/avisos_cita.php';
 header('Content-Type: application/json; charset=utf-8');
 
 function responderCita(string $status, string $message, array $extra = []): void
@@ -80,7 +81,7 @@ try {
         registrarCambioCita($pdo, $cita, 'cancelada', $solicita, $motivo);
         $pdo->commit();
         auditar($pdo, 'cita', 'cancelar', $id, "Canceló la cita #$id de {$cita['paciente']} ($cuando): $motivo", $antes, ['estado' => 'Cancelada', 'solicitado_por' => $solicita, 'motivo' => $motivo]);
-        responderCita('success', 'Cita cancelada. El horario quedó libre.');
+        responderCita('success', 'El horario quedó libre.' . avisarCitaAlPaciente($pdo, $id, 'cancelada'));
     }
 
     // Reprogramar: el horario debe estar libre en la agenda del médico; el consultorio sale de esa agenda
@@ -110,7 +111,7 @@ try {
     $nuevo = textoFechaCita($fecha, $hora);
     auditar($pdo, 'cita', 'reprogramar', $id, "Reprogramó la cita #$id de {$cita['paciente']}: del $cuando al $nuevo. Motivo: $motivo", $antes,
         ['fecha' => $fecha, 'hora' => "$hora:00", 'medico' => $nombreMedico, 'estado' => 'Asignada', 'solicitado_por' => $solicita, 'motivo' => $motivo]);
-    responderCita('success', "Nueva cita: $nuevo con $nombreMedico." . ($cita['factura'] ? ' Conserva el pago.' : ''), ['fecha' => $fecha]);
+    responderCita('success', "Nueva cita: $nuevo con $nombreMedico." . ($cita['factura'] ? ' Conserva el pago.' : '') . avisarCitaAlPaciente($pdo, $id, 'reprogramada'), ['fecha' => $fecha]);
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();

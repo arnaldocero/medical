@@ -10,7 +10,7 @@
  *   php scripts/configurar_clinica.php --clinica=1 --suspender      (o --reactivar)
  *
  * Modos: mixto (particular y EPS), particular, eps.
- * Módulos: caja, farmacia, inventario, rips, factura_electronica (eps y particular los decide el modo).
+ * Módulos: caja, avisos_citas, farmacia, inventario, rips, factura_electronica (eps y particular los decide el modo).
  * Los usuarios conectados ven el cambio en menos de un minuto.
  */
 

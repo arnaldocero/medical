@@ -1,4 +1,4 @@
--- Estructura completa de Medical Creations (migraciones 001 a 019 incluidas) para el ambiente de DEMOSTRACIÓN.
+-- Estructura completa de Medical Creations (migraciones 001 a 020 incluidas) para el ambiente de DEMOSTRACIÓN.
 -- Generado desde la base de pruebas; la carga scripts/demo/crear_demo.php. No contiene datos de personas.
 
 
@@ -1130,6 +1130,22 @@ CREATE TABLE citas_cambios (
   PRIMARY KEY (id),
   KEY idx_citacambio_cita (cita_id),
   CONSTRAINT fk_citacambio_cita FOREIGN KEY (cita_id) REFERENCES citas_medicas (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE avisos_cita (
+  id INT NOT NULL AUTO_INCREMENT,
+  cita_id INT NOT NULL,
+  tipo ENUM('agendada','reprogramada','cancelada','recordatorio') NOT NULL,
+  email VARCHAR(100) NOT NULL,
+  fecha_cita DATE NOT NULL,
+  hora TIME NOT NULL,
+  estado ENUM('pendiente','enviado','fallido') NOT NULL DEFAULT 'pendiente',
+  intentos TINYINT NOT NULL DEFAULT 0,
+  creado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  enviado DATETIME NULL,
+  PRIMARY KEY (id),
+  KEY idx_avisocita_cita (cita_id),
+  KEY idx_avisocita_estado (estado, creado),
+  CONSTRAINT fk_avisocita_cita FOREIGN KEY (cita_id) REFERENCES citas_medicas (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE clinica_roles (
   clinica_id INT NOT NULL,

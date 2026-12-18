@@ -20,6 +20,7 @@ $porPaciente = mb_strlen($buscar) >= 3;   // por paciente: sus citas del último
 // Construcción dinámica de la query
 $sql = "SELECT cm.id, cm.fecha_cita, cm.hora_inicio, cm.hora_fin, cm.estado, cm.motivo_consulta,
                cc.tipo AS cambio, cc.motivo AS cambio_motivo, cc.solicitado_por, cc.fecha_anterior, cc.hora_anterior,
+               p.email, pd.telefono_contacto, av.tipo AS aviso, av.estado AS aviso_estado, COALESCE(av.enviado, av.creado) AS aviso_fecha,
                p.nombre AS paciente, m.nombre AS medico, c.nombre_centro, con.nombre_consultorio
         FROM citas_medicas cm
         INNER JOIN usuarios_clinicas p ON cm.paciente_id = p.id
@@ -28,6 +29,7 @@ $sql = "SELECT cm.id, cm.fecha_cita, cm.hora_inicio, cm.hora_fin, cm.estado, cm.
         INNER JOIN consultorios con ON cm.consultorio_id = con.id
         LEFT JOIN pacientes_datos pd ON pd.usuario_id = p.id
         LEFT JOIN citas_cambios cc ON cc.id = (SELECT MAX(x.id) FROM citas_cambios x WHERE x.cita_id = cm.id)
+        LEFT JOIN avisos_cita av ON av.id = (SELECT MAX(y.id) FROM avisos_cita y WHERE y.cita_id = cm.id)
         WHERE cm.clinica_id = ? AND " . ($porPaciente ? 'cm.fecha_cita >= CURDATE() - INTERVAL 30 DAY AND (p.nombre LIKE ? OR pd.documento_identidad LIKE ?)' : 'cm.fecha_cita = ?')
         . ' AND ' . sqlEnSedes('cm.centro_id') . ' AND ' . sqlMedicoAsistido('cm.medico_id');
 
@@ -75,7 +77,15 @@ if (count($citas) === 0) {
                         <?php if ($porPaciente): ?><span class="d-block text-nowrap"><?= date('d/m/Y', strtotime($c['fecha_cita'])) ?></span><?php endif; ?>
                         <strong class="text-indigo text-nowrap"><i class="far fa-clock"></i> <?= date('g:i A', strtotime($c['hora_inicio'])) ?></strong>
                     </td>
-                    <td><?= htmlspecialchars($c['paciente']) ?></td>
+                    <td><?= htmlspecialchars($c['paciente']) ?>
+                        <?php if ($c['telefono_contacto']): ?><small class="d-block text-muted text-nowrap"><i class="fas fa-phone-alt"></i> <?= htmlspecialchars($c['telefono_contacto']) ?></small><?php endif; ?>
+                        <?php if ($c['aviso'] && moduloActivo('avisos_citas')): ?>
+                            <small class="d-block <?= $c['aviso_estado'] === 'enviado' ? 'text-success' : 'text-danger' ?>"><i class="far fa-envelope"></i>
+                                <?= $c['aviso_estado'] === 'enviado' ? ($c['aviso'] === 'recordatorio' ? 'Recordatorio enviado' : 'Avisado') . ' ' . date('d/m', strtotime($c['aviso_fecha'])) : 'No se pudo avisar por correo' ?></small>
+                        <?php elseif ($c['estado'] === 'Asignada' && !$c['email'] && moduloActivo('avisos_citas')): ?>
+                            <small class="d-block text-muted"><i class="far fa-envelope"></i> Sin correo</small>
+                        <?php endif; ?>
+                    </td>
                     <td>Dr(a). <?= htmlspecialchars($c['medico']) ?></td>
                     <td>
                         <small class="d-block text-muted"><?= htmlspecialchars($c['nombre_centro']) ?></small>

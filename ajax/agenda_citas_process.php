@@ -5,6 +5,7 @@ require_once __DIR__ . '/../config/security.php';
 requerirPermisoAJAX('citas.agendar');
 require_once '../config/db.php'; 
 require_once '../config/agenda.php';
+require_once '../config/avisos_cita.php';
 
 header('Content-Type: application/json');
 
@@ -123,7 +124,7 @@ switch ($action) {
                 auditar($pdo, 'cita', 'crear', $citaAud, "Agendó la cita #$citaAud para el $fecha_cita a las $hora_inicio", null,
                     ['paciente_id' => (int) $paciente_id, 'medico_id' => (int) $medico_id, 'sede' => (int) $centro_id, 'consultorio_id' => (int) $consultorio_id,
                      'servicio_id' => (int) $servicio_id, 'fecha' => $fecha_cita, 'hora' => $hora_inicio, 'valor' => $valor_cita]);
-                echo json_encode(['status' => 'success', 'message' => '¡Excelente! Cita agendada correctamente.']);
+                echo json_encode(['status' => 'success', 'message' => 'Cita agendada.' . avisarCitaAlPaciente($pdo, (int) $citaAud, 'agendada')]);
             } else {
                 echo json_encode(['status' => 'error', 'message' => 'No se pudo guardar la cita médica.']);
             }
