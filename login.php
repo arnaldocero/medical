@@ -40,6 +40,9 @@ if (isset($_SESSION['id'])) {
         <?php if (isset($_GET['suspendida'])): ?>
         <div class="alert alert-warning small">El acceso de su clínica está suspendido. Comuníquese con su proveedor del sistema.</div>
         <?php endif; ?>
+        <?php if (isset($_GET['desactivado'])): ?>
+        <div class="alert alert-warning small">Su usuario fue desactivado. Consulte con el administrador de la clínica.</div>
+        <?php endif; ?>
         <?php if (isset($_GET['asistente'])): ?>
         <div class="alert alert-warning small">Su acceso como asistente fue desactivado. Consulte con su médico.</div>
         <?php endif; ?>

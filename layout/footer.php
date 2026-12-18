@@ -16,6 +16,11 @@ if (!function_exists('versionArchivo')) {
 <script>
   // CSRF: todas las peticiones AJAX envían el token de la sesión
   $.ajaxSetup({ headers: { "X-CSRF-Token": $("meta[name=csrf-token]").attr("content") } });
+  // Usuario desactivado con la pantalla abierta: el servidor cerró su sesión (config/sesion_activa.php)
+  $(document).ajaxError(function (e, xhr) {
+    if (xhr.status !== 401) return;
+    try { const r = JSON.parse(xhr.responseText); if (r.login) location.href = r.login; } catch (err) { /* otra respuesta 401 */ }
+  });
 </script>
 <script src="plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
 <script src="plugins/datatables/jquery.dataTables.min.js"></script>

@@ -53,6 +53,6 @@ try {
     // Sin la migración 012 se usa la configuración por defecto
 }
 
-// Asistente de un médico: si lo desactivaron (a él o a su médico), su sesión termina aquí
-require_once __DIR__ . '/sede.php';
-verificarSesionAsistente($pdo);
+// Si desactivaron al usuario (o al médico de un asistente), su sesión termina aquí
+require_once __DIR__ . '/sesion_activa.php';
+verificarSesionActiva($pdo);

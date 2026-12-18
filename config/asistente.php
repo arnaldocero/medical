@@ -69,21 +69,6 @@ function asistenteVigente(PDO $pdo, int $usuarioId, int $medicoId): bool
     return $stmt->fetchColumn() > 0;
 }
 
-/** En cada petición (config/db.php): si lo desactivaron a él o a su médico, la sesión termina de inmediato. */
-function verificarSesionAsistente(PDO $pdo): void
-{
-    if (session_status() !== PHP_SESSION_ACTIVE || !esAsistente() || asistenteVigente($pdo, intval($_SESSION['id'] ?? 0), medicoAsistidoId())) {
-        return;
-    }
-    $_SESSION = [];
-    session_destroy();
-    if (basename(dirname($_SERVER['SCRIPT_NAME'] ?? '')) === 'ajax') {
-        responderErrorSede('Su acceso como asistente fue desactivado. Consulte con su médico.', 401);
-    }
-    header('Location: login.php?asistente=1');
-    exit();
-}
-
 /** Deja al asistente en las mismas sedes de su médico (para las listas de personal por sede). */
 function copiarSedesAsistente(PDO $pdo, int $medicoId): void
 {
