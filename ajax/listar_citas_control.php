@@ -4,6 +4,7 @@ session_start();
 require_once __DIR__ . '/../config/security.php';
 requerirPermisoAJAX('citas.estados');
 require_once '../config/db.php';
+require_once '../config/agenda.php';
 
 if (!isset($_SESSION['clinica'])) {
     echo '<div class="p-3 text-center text-danger">Sesión expirada. Redireccionando...</div>';
@@ -13,25 +14,31 @@ if (!isset($_SESSION['clinica'])) {
 $clinica_id = $_SESSION['clinica'];
 $fecha      = $_POST['fecha'] ?? date('Y-m-d');
 $centro_id  = $_POST['centro_id'] ?? '';
+$buscar     = trim($_POST['paciente'] ?? '');
+$porPaciente = mb_strlen($buscar) >= 3;   // por paciente: sus citas del último mes en adelante, sin importar la fecha
 
 // Construcción dinámica de la query
 $sql = "SELECT cm.id, cm.fecha_cita, cm.hora_inicio, cm.hora_fin, cm.estado, cm.motivo_consulta,
+               cc.tipo AS cambio, cc.motivo AS cambio_motivo, cc.solicitado_por, cc.fecha_anterior, cc.hora_anterior,
                p.nombre AS paciente, m.nombre AS medico, c.nombre_centro, con.nombre_consultorio
         FROM citas_medicas cm
         INNER JOIN usuarios_clinicas p ON cm.paciente_id = p.id
         INNER JOIN usuarios_clinicas m ON cm.medico_id = m.id
         INNER JOIN centros_medicos c ON cm.centro_id = c.id
         INNER JOIN consultorios con ON cm.consultorio_id = con.id
-        WHERE cm.clinica_id = ? AND cm.fecha_cita = ? AND " . sqlEnSedes('cm.centro_id') . ' AND ' . sqlMedicoAsistido('cm.medico_id');
+        LEFT JOIN pacientes_datos pd ON pd.usuario_id = p.id
+        LEFT JOIN citas_cambios cc ON cc.id = (SELECT MAX(x.id) FROM citas_cambios x WHERE x.cita_id = cm.id)
+        WHERE cm.clinica_id = ? AND " . ($porPaciente ? 'cm.fecha_cita >= CURDATE() - INTERVAL 30 DAY AND (p.nombre LIKE ? OR pd.documento_identidad LIKE ?)' : 'cm.fecha_cita = ?')
+        . ' AND ' . sqlEnSedes('cm.centro_id') . ' AND ' . sqlMedicoAsistido('cm.medico_id');
 
-$params = [$clinica_id, $fecha];
+$params = $porPaciente ? [$clinica_id, "%$buscar%", "$buscar%"] : [$clinica_id, $fecha];
 
 if (!empty($centro_id)) {
     $sql .= " AND cm.centro_id = ?";
     $params[] = $centro_id;
 }
 
-$sql .= " ORDER BY cm.hora_inicio ASC";
+$sql .= " ORDER BY cm.fecha_cita DESC, cm.hora_inicio ASC LIMIT 300";
 
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
@@ -65,7 +72,8 @@ if (count($citas) === 0) {
             ?>
                 <tr>
                     <td>
-                        <strong class="text-indigo"><i class="far fa-clock"></i> <?= date('g:i A', strtotime($c['hora_inicio'])) ?></strong>
+                        <?php if ($porPaciente): ?><span class="d-block text-nowrap"><?= date('d/m/Y', strtotime($c['fecha_cita'])) ?></span><?php endif; ?>
+                        <strong class="text-indigo text-nowrap"><i class="far fa-clock"></i> <?= date('g:i A', strtotime($c['hora_inicio'])) ?></strong>
                     </td>
                     <td><?= htmlspecialchars($c['paciente']) ?></td>
                     <td>Dr(a). <?= htmlspecialchars($c['medico']) ?></td>
@@ -75,12 +83,16 @@ if (count($citas) === 0) {
                     </td>
                     <td class="text-center">
                         <span class="badge <?= $badge_class ?> p-2" style="font-size: 0.9rem;"><?= $c['estado'] ?></span>
+                        <?php if ($c['cambio']): ?>
+                            <small class="d-block text-muted mt-1"><?= $c['cambio'] === 'cancelada' ? '' : 'Antes: ' . textoFechaCita($c['fecha_anterior'], $c['hora_anterior']) . '. ' ?><?= htmlspecialchars($c['cambio_motivo']) ?>
+                                (<?= $c['solicitado_por'] === 'paciente' ? 'pidió el paciente' : 'por la clínica' ?>)</small>
+                        <?php endif; ?>
                     </td>
                     <td class="text-right">
-                        <div class="btn-group">
-                            <?php if ($c['estado'] === 'Asignada'): ?>
-                                <button type="button" class="btn btn-warning btn-sm btnCambiarEstado" data-id="<?= $c['id'] ?>" data-estado="En Sala" title="Registrar llegada a Sala de Espera">
-                                    <i class="fas fa-sign-in-alt"></i> Llegó (En Sala)
+                        <div class="d-flex flex-wrap justify-content-end" style="gap: 4px;">
+                            <?php if ($c['estado'] === 'Asignada' && $c['fecha_cita'] <= date('Y-m-d')): ?>
+                                <button type="button" class="btn btn-warning btn-sm text-nowrap btnCambiarEstado" data-id="<?= $c['id'] ?>" data-estado="En Sala" title="Registrar llegada a Sala de Espera">
+                                    <i class="fas fa-sign-in-alt"></i> Llegó
                                 </button>
                             <?php endif; ?>
 
@@ -90,8 +102,13 @@ if (count($citas) === 0) {
                                 </button>
                             <?php endif; ?>
 
-                            <?php if ($c['estado'] !== 'Cancelada' && $c['estado'] !== 'Atendida'): ?>
-                                <button type="button" class="btn btn-outline-danger btn-sm btnCambiarEstado" data-id="<?= $c['id'] ?>" data-estado="Cancelada" title="Cancelar Cita">
+                            <?php if (in_array($c['estado'], ['Asignada', 'En Sala'], true)): ?>
+                                <button type="button" class="btn btn-outline-primary btn-sm btnReprogramarCita" data-id="<?= $c['id'] ?>">
+                                    <i class="far fa-calendar-alt"></i> Reprogramar
+                                </button>
+                            <?php endif; ?>
+                            <?php if (!in_array($c['estado'], ['Cancelada', 'Atendida'], true)): ?>
+                                <button type="button" class="btn btn-outline-danger btn-sm btnCancelarCita" data-id="<?= $c['id'] ?>">
                                     <i class="fas fa-times-circle"></i> Cancelar
                                 </button>
                             <?php else: ?>
