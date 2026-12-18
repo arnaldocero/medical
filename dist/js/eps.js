@@ -58,16 +58,23 @@ $(document).ready(function () {
         }
     });
 
+    $('#municipio_eps').select2({ theme: 'bootstrap4', width: '100%', dropdownParent: $('#modalEPS') });
+
     // 2. Control de estado para ventana modal en modo Registro
     $('#btnNuevaEPS').on('click', function() {
         $('#formEPS')[0].reset();
         $('#action').val('registrar');
         $('#eps_id').val('');
+        $('#municipio_eps').val('').trigger('change');
         $('#modalTitle').html('<i class="fas fa-hospital-alt"></i> Registrar EPS');
     });
 
     // 3. Extracción de atributos para modo Edición
     $(document).on('click', '.btnEditarEps', function () {
+        const eps = tabla.rows().data().toArray().find(e => String(e.id) === String($(this).data('id'))) || {};
+        $('#email_eps').val(eps.email || '');
+        $('#direccion_eps').val(eps.direccion || '');
+        $('#municipio_eps').val(eps.municipio || '').trigger('change');
         $('#action').val('editar');
         $('#eps_id').val($(this).data('id'));
         $('#nombre').val($(this).data('nombre'));

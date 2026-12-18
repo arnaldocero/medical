@@ -68,13 +68,15 @@ $(document).ready(function () {
                 {
                     "data": null,
                     "render": function(data) {
+                        const clave = `<button type="button" class="btn btn-xs ${parseInt(data.tiene_clave) ? 'btn-outline-secondary' : 'btn-warning'} btnClaveTecnica" data-id="${data.id}"
+                                        title="${parseInt(data.tiene_clave) ? 'Cambiar la clave técnica' : 'Falta la clave técnica'}"><i class="fas fa-key"></i> Clave</button> `;
                         if (data.estado === 'inactiva') {
-                            return `<button type="button" class="btn btn-xs btn-success btnActivar" data-id="${data.id}">
+                            return clave + `<button type="button" class="btn btn-xs btn-success btnActivar" data-id="${data.id}">
                                         <i class="fas fa-power-off"></i> Activar
                                     </button>`;
                         }
                         if (data.estado === 'activa') {
-                            return `<button type="button" class="btn btn-xs btn-secondary btnDesactivar" data-id="${data.id}">
+                            return clave + `<button type="button" class="btn btn-xs btn-secondary btnDesactivar" data-id="${data.id}">
                                         <i class="fas fa-ban"></i> Pausar
                                     </button>`;
                         }
@@ -113,6 +115,20 @@ $(document).ready(function () {
             error: function () {
                 Swal.fire('Error Crítico', 'No se pudo procesar la solicitud en el servidor.', 'error');
             }
+        });
+    });
+
+    // Evento: escribir la clave técnica de una resolución ya registrada
+    $(document).on('click', '.btnClaveTecnica', function () {
+        const id = $(this).data('id');
+        Swal.fire({ title: 'Clave técnica', text: 'La entrega la DIAN con el rango de numeración. No se puede volver a ver aquí.', input: 'password',
+            showCancelButton: true, confirmButtonText: 'Guardar', cancelButtonText: 'Cancelar',
+            inputValidator: (v) => v.trim() ? undefined : 'Escriba la clave técnica.' }).then((r) => {
+            if (!r.isConfirmed) return;
+            $.post(actionUrl, { action: 'clave_tecnica', id, clave_tecnica: r.value }, function (res) {
+                Swal.fire(res.status === 'success' ? 'Listo' : 'Atención', res.message, res.status === 'success' ? 'success' : 'warning');
+                tabla.ajax.reload(null, false);
+            }, 'json');
         });
     });
 

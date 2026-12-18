@@ -5,6 +5,7 @@ $(document).ready(function () {
     const esc = (t) => $('<div>').text(t == null ? '' : String(t)).html();
     const pesos = (v) => '$ ' + Math.round(parseFloat(v || 0)).toLocaleString('es-CO');
     const estados = {
+        firmado: ['Firmada, sin enviar', 'primary'],
         pendiente: ['Sin enviar', 'secondary'], enviado: ['Enviada, esperando DIAN', 'info'], aceptado: ['Aceptada', 'success'],
         rechazado: ['Rechazada', 'danger'], error: ['No enviada', 'warning']
     };
@@ -13,7 +14,38 @@ $(document).ready(function () {
     $('#fe_proveedor').on('change', function () {
         const v = $(this).val();
         $('#avisoSimulado').prop('hidden', v !== 'simulado');
-        $('.camposProveedorReal').prop('hidden', v === 'ninguno' || v === 'simulado');
+        $('#avisoPropio').prop('hidden', v !== 'dian');
+        $('.camposPropio').prop('hidden', v !== 'dian');
+        $('.camposFiscales').prop('hidden', v === 'ninguno' || v === 'simulado');
+        $('.camposProveedorReal').prop('hidden', ['ninguno', 'simulado', 'dian'].includes(v));
+    });
+    $('#fe_municipio').select2({ theme: 'bootstrap4', width: '100%' });
+
+    // "No aplica" no se combina con otras responsabilidades
+    $('[name="responsabilidades[]"]').on('change', function () {
+        if (!this.checked) return;
+        $('[name="responsabilidades[]"]').not(this).filter((i, el) => this.value === 'R-99-PN' || el.value === 'R-99-PN').prop('checked', false);
+    });
+
+    // Certificado digital
+    $('#formCertificadoFE').on('submit', function (e) {
+        e.preventDefault();
+        const datos = new FormData(this);
+        datos.append('action', 'subir_certificado');
+        const boton = $(this).find('[type=submit]').prop('disabled', true);
+        $.ajax({ url, type: 'POST', data: datos, processData: false, contentType: false, dataType: 'json' })
+            .done(function (res) {
+                Swal.fire(res.status === 'success' ? 'Listo' : 'Atención', res.message, res.status === 'success' ? 'success' : 'warning')
+                    .then(() => { if (res.status === 'success' || res.guardado) location.reload(); });
+            })
+            .fail(() => Swal.fire('Error', 'No se pudo subir el certificado.', 'error'))
+            .always(() => boton.prop('disabled', false));
+    });
+    $('#btnQuitarCertificado').on('click', function () {
+        Swal.fire({ title: '¿Quitar el certificado?', text: 'La sede no podrá firmar documentos hasta subir otro.', icon: 'warning', showCancelButton: true,
+            confirmButtonText: 'Sí, quitar', cancelButtonText: 'Cancelar' }).then((r) => {
+            if (r.isConfirmed) $.post(url, { action: 'quitar_certificado' }, () => location.reload(), 'json');
+        });
     });
 
     $('#formConfigFE').on('submit', function (e) {
@@ -48,8 +80,10 @@ $(document).ready(function () {
         const simulado = d.proveedor === 'simulado' ? ' <span class="badge badge-light border">simulado</span>' : '';
         const mensaje = d.mensaje && d.estado_dian !== 'aceptado' ? `<small class="d-block text-muted" style="max-width:320px; white-space:normal;">${esc(d.mensaje)}</small>` : '';
         const datos = `data-factura="${d.factura_id}" data-nota="${d.nota_id || ''}" data-numero="${esc(d.numero)}"`;
-        const enviar = d.estado_dian === 'aceptado' ? ''
-            : `<button class="btn btn-sm btn-info btnEnviarFE" ${datos} title="${d.intentos ? 'Reintentar' : 'Enviar'} a la DIAN"><i class="fas fa-paper-plane"></i></button>`;
+        const accion = d.propio ? (d.estado_dian === 'firmado' ? 'Volver a firmar' : 'Generar y firmar el XML') : `${d.intentos ? 'Reintentar' : 'Enviar'} a la DIAN`;
+        const enviar = !d.puede_enviar ? ''
+            : `<button class="btn btn-sm btn-info btnEnviarFE" ${datos} title="${accion}" aria-label="${accion}"><i class="fas ${d.propio ? 'fa-file-signature' : 'fa-paper-plane'}"></i></button>`;
+        const xml = d.tiene_xml ? `<a class="btn btn-sm btn-outline-primary" href="${url}?action=xml&factura_id=${d.factura_id}&nota_id=${d.nota_id || ''}" title="Descargar XML firmado" aria-label="Descargar XML firmado"><i class="fas fa-file-code"></i></a>` : '';
         return `<tr>
             <td><span class="badge ${esNota ? 'badge-warning' : 'badge-primary'}">${esNota ? 'Nota crédito' : 'Factura'}</span> <strong>${esc(d.numero)}</strong></td>
             <td>${esc(d.fecha_txt)}</td>
@@ -59,6 +93,7 @@ $(document).ready(function () {
             <td>${d.cufe ? `<code class="small" title="${esc(d.cufe)}">${esc(d.cufe.substring(0, 16))}…</code>` : '<small class="text-muted">—</small>'}</td>
             <td class="text-center text-nowrap">
                 <button class="btn btn-sm btn-outline-secondary btnVerFE" ${datos} title="Ver documento"><i class="fas fa-eye"></i></button>
+                ${xml}
                 ${enviar}
             </td>
         </tr>`;
@@ -69,7 +104,8 @@ $(document).ready(function () {
     $(document).on('click', '.btnEnviarFE', function () {
         const boton = $(this).prop('disabled', true);
         $.post(url, { action: 'enviar', factura_id: boton.data('factura'), nota_id: boton.data('nota') || '' }, function (res) {
-            Swal.fire(res.status === 'success' ? 'Aceptada' : 'No aceptada', res.message, res.status === 'success' ? 'success' : 'warning');
+            const titulo = res.estado === 'firmado' ? 'Firmada, sin enviar' : (res.status === 'success' ? 'Aceptada' : 'No se pudo completar');
+            Swal.fire(titulo, res.message, res.estado === 'firmado' ? 'info' : (res.status === 'success' ? 'success' : 'warning'));
             buscar();
         }, 'json').fail(function () {
             boton.prop('disabled', false);

@@ -8,8 +8,12 @@ if (!isset($_SESSION['id'])) { header("Location: login.php"); exit(); }
 include 'layout/header.php'; 
 include 'layout/nav.php'; 
 include 'layout/sidebar.php'; 
-require_once 'config/db.php'; 
+require_once 'config/db.php';
+require_once 'config/rips.php';
 ?>
+
+<link rel="stylesheet" href="plugins/select2/css/select2.min.css">
+<link rel="stylesheet" href="plugins/select2-bootstrap4-theme/select2-bootstrap4.min.css">
 
 <div class="content-wrapper">
     <section class="content-header">
@@ -80,6 +84,19 @@ require_once 'config/db.php';
                         <div class="col-md-12 mb-3">
                             <label>Nombre de la EPS *</label>
                             <input type="text" name="nombre" id="nombre" class="form-control" placeholder="Nombre completo de la entidad" required>
+                        </div>
+                        <div class="col-md-12 mb-3">
+                            <label for="email_eps">Correo para facturas electrónicas</label>
+                            <input type="email" name="email" id="email_eps" class="form-control" maxlength="150">
+                            <small class="text-muted">El correo que la EPS registró en la DIAN para recibir facturas. Es obligatorio con software propio.</small>
+                        </div>
+                        <div class="col-md-12 mb-3">
+                            <label for="direccion_eps">Dirección</label>
+                            <input type="text" name="direccion" id="direccion_eps" class="form-control" maxlength="200">
+                        </div>
+                        <div class="col-md-12 mb-3">
+                            <label for="municipio_eps">Municipio</label>
+                            <select name="municipio" id="municipio_eps" class="form-control" style="width:100%;"><?= opcionesMunicipiosRips($pdo) ?></select>
                         </div>
                     </div>
                 </div>

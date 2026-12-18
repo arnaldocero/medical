@@ -20,6 +20,11 @@ switch ($action) {
             $stmt = $pdo->prepare("SELECT d.*, c.nombre_centro FROM dian_resoluciones d LEFT JOIN centros_medicos c ON c.id = d.centro_id WHERE d.clinica_id = ? AND " . sqlEnSedes('d.centro_id') . " ORDER BY d.id DESC");
             $stmt->execute([$clinica_id]);
             $data = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($data as &$d) {
+                $d['tiene_clave'] = $d['clave_tecnica'] ? 1 : 0;   // la clave no sale del servidor
+                unset($d['clave_tecnica']);
+            }
+            unset($d);
             echo json_encode(['status' => 'success', 'data' => $data]);
         } catch (PDOException $e) {
             echo json_encode(['status' => 'error', 'message' => mensajeErrorInterno($e)]);
@@ -79,6 +84,21 @@ switch ($action) {
             $pdo->rollBack();
             echo json_encode(['status' => 'error', 'message' => mensajeErrorInterno($e)]);
         }
+        break;
+
+    case 'clave_tecnica':
+        $id = intval($_POST['id'] ?? 0);
+        $clave = trim($_POST['clave_tecnica'] ?? '');
+        if (!preg_match('/^[A-Za-z0-9-]{10,255}$/', $clave)) {
+            echo json_encode(['status' => 'error', 'message' => 'La clave técnica no es válida. Cópiela completa, como la entrega la DIAN.']);
+            exit();
+        }
+        $stmtSede = $pdo->prepare("SELECT centro_id FROM dian_resoluciones WHERE id = ? AND clinica_id = ?");
+        $stmtSede->execute([$id, $clinica_id]);
+        validarSedeAJAX($stmtSede->fetchColumn());
+        $pdo->prepare("UPDATE dian_resoluciones SET clave_tecnica = ? WHERE id = ? AND clinica_id = ?")->execute([$clave, $id, $clinica_id]);
+        auditar($pdo, 'dian', 'clave_tecnica', $id, "Cambió la clave técnica de la resolución DIAN #$id");
+        echo json_encode(['status' => 'success', 'message' => 'Clave técnica guardada.']);
         break;
 
     case 'cambiar_estado':

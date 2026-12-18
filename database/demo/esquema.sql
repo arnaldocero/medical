@@ -1,4 +1,4 @@
--- Estructura completa de Medical Creations (migraciones 001 a 022 incluidas) para el ambiente de DEMOSTRACIÓN.
+-- Estructura completa de Medical Creations (migraciones 001 a 023 incluidas) para el ambiente de DEMOSTRACIÓN.
 -- Generado desde la base de pruebas; la carga scripts/demo/crear_demo.php. No contiene datos de personas.
 
 
@@ -346,6 +346,9 @@ CREATE TABLE `eps` (
   `nit` varchar(20) DEFAULT NULL,
   `estado` tinyint(1) DEFAULT 1 COMMENT '1 = Activa, 0 = Inactiva',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `email` varchar(150) DEFAULT NULL COMMENT 'Correo donde recibe las facturas electrónicas',
+  `direccion` varchar(200) DEFAULT NULL,
+  `municipio` varchar(5) DEFAULT NULL COMMENT 'Código DANE',
   PRIMARY KEY (`id`),
   UNIQUE KEY `unique_codigo_por_clinica` (`clinica_id`,`codigo_minsalud`),
   CONSTRAINT `fk_eps_clinica` FOREIGN KEY (`clinica_id`) REFERENCES `clientes_clinicas` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
@@ -438,6 +441,16 @@ CREATE TABLE `fe_configuracion` (
   `envio_automatico` tinyint(1) NOT NULL DEFAULT 1,
   `actualizado_por` int(11) DEFAULT NULL,
   `actualizado_en` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  `razon_social` varchar(200) DEFAULT NULL COMMENT 'Como aparece en el RUT',
+  `tipo_persona` tinyint(4) NOT NULL DEFAULT 1 COMMENT '1 = jurídica, 2 = natural',
+  `responsabilidades` varchar(60) NOT NULL DEFAULT 'R-99-PN' COMMENT 'Códigos DIAN separados por ;',
+  `tributo` varchar(2) NOT NULL DEFAULT 'ZZ' COMMENT '01 IVA, 04 INC, ZA ambos, ZZ no aplica',
+  `municipio` varchar(5) DEFAULT NULL COMMENT 'Código DANE',
+  `software_id` varchar(64) DEFAULT NULL,
+  `software_pin_cifrado` text DEFAULT NULL,
+  `certificado_cifrado` mediumtext DEFAULT NULL COMMENT 'Certificado, llave y cadena, cifrados',
+  `certificado_info` text DEFAULT NULL COMMENT 'JSON con titular, emisor, serie y vigencia',
+  `certificado_vence` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_fe_config_centro` (`centro_id`),
   CONSTRAINT `fk_fe_config_centro` FOREIGN KEY (`centro_id`) REFERENCES `centros_medicos` (`id`)
@@ -466,6 +479,8 @@ CREATE TABLE `fe_documentos` (
   `fecha_envio` datetime DEFAULT NULL,
   `fecha_respuesta` datetime DEFAULT NULL,
   `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  `xml` longtext DEFAULT NULL COMMENT 'XML firmado',
+  `firmado_en` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_fe_doc` (`factura_id`,`nota_id`),
   KEY `idx_fe_estado` (`estado`),

@@ -1,14 +1,15 @@
 <?php
 /**
- * Facturación electrónica DIAN por medio de un proveedor tecnológico.
+ * Facturación electrónica DIAN: con software propio (config/fe_dian.php) o por medio de un proveedor tecnológico.
  *
  * El sistema arma un "documento normalizado" con todo lo que exige la DIAN (Anexo técnico de factura
  * electrónica) y el sector salud (Documento Técnico 2, Res. 948 de 2026 del Ministerio de Salud) y lo
- * entrega al CONECTOR del proveedor que tenga cada sede. El proveedor convierte ese documento en XML UBL,
- * lo firma, lo transmite a la DIAN y devuelve el CUFE (factura) o CUDE (nota crédito).
+ * entrega al CONECTOR que tenga cada sede. El conector lo convierte en XML UBL, lo firma, lo transmite
+ * a la DIAN y devuelve el CUFE (factura) o CUDE (nota crédito).
  *
  * Agregar un proveedor = escribir una clase que implemente ConectorFacturaElectronica y registrarla en
- * FE_CONECTORES. El resto del sistema (pantallas, envío automático, reintentos, PDF, RIPS) no cambia.
+ * FE_CONECTORES; recibe la dirección, el usuario y la clave (feDescifrar) que la sede guarda en la pantalla.
+ * El resto del sistema (pantallas, envío automático, reintentos, PDF, RIPS) no cambia.
  */
 
 require_once __DIR__ . '/rips.php';
@@ -17,17 +18,21 @@ require_once __DIR__ . '/rips.php';
 const FE_CONECTORES = [
     'ninguno'  => ['Sin facturación electrónica', null],
     'simulado' => ['Simulado (pruebas y demostraciones, sin validez fiscal)', 'ConectorFESimulado'],
+    'dian'     => ['Software propio (registro de la clínica en la DIAN)', 'ConectorFEDian'],
 ];
 
 const FE_AMBIENTES = ['pruebas' => 'Pruebas (habilitación DIAN)', 'produccion' => 'Producción'];
 
 const FE_ESTADOS = [
     'pendiente' => ['Pendiente', 'secondary'],
+    'firmado'   => ['Firmada, sin enviar a la DIAN', 'primary'],
     'enviado'   => ['Enviada, esperando DIAN', 'info'],
     'aceptado'  => ['Aceptada por la DIAN', 'success'],
     'rechazado' => ['Rechazada por la DIAN', 'danger'],
     'error'     => ['No enviada (revisar datos)', 'warning'],
 ];
+
+const FE_DIAS_CREDITO = 30;   // vencimiento que se informa en las facturas a crédito (EPS)
 
 // Conceptos de corrección de la nota crédito: los códigos de la DIAN coinciden con los del sistema (1 a 6)
 const FE_MEDIOS_PAGO = ['EFECTIVO' => '10', 'TARJETA' => '48', 'TRANSFERENCIA' => '47', 'CREDITO_EPS' => 'ZZZ'];
@@ -71,7 +76,9 @@ function feConfiguracion(PDO $pdo, int $centroId): array
     $stmt = $pdo->prepare("SELECT * FROM fe_configuracion WHERE centro_id = ?");
     $stmt->execute([$centroId]);
     return $stmt->fetch(PDO::FETCH_ASSOC) ?: ['centro_id' => $centroId, 'proveedor' => 'ninguno', 'ambiente' => 'pruebas', 'envio_automatico' => 1,
-        'api_url' => null, 'usuario' => null, 'credencial_cifrada' => null, 'test_set_id' => null];
+        'api_url' => null, 'usuario' => null, 'credencial_cifrada' => null, 'test_set_id' => null,
+        'razon_social' => null, 'tipo_persona' => 1, 'responsabilidades' => 'R-99-PN', 'tributo' => 'ZZ', 'municipio' => null, 'software_id' => null,
+        'software_pin_cifrado' => null, 'certificado_cifrado' => null, 'certificado_info' => null, 'certificado_vence' => null];
 }
 
 function feActivo(array $config): bool
@@ -105,6 +112,19 @@ function feMonto($v): string
     return number_format((float) $v, 2, '.', '');
 }
 
+/** Municipio del DANE: ['codigo', 'nombre', 'departamento' => código] o null. */
+function feMunicipio(PDO $pdo, ?string $codigo): ?array
+{
+    $nombre = $codigo ? (catalogoRips($pdo, 'Municipio', true)[$codigo] ?? null) : null;
+    return $nombre ? ['codigo' => $codigo, 'nombre' => $nombre, 'departamento' => substr($codigo, 0, 2)] : null;
+}
+
+/** Lo hecho en modo simulado deja de contar cuando la sede pasa a facturar de verdad. */
+function feVigente(array $registro, array $config): bool
+{
+    return $registro['proveedor'] !== 'simulado' || $config['proveedor'] === 'simulado' || !feActivo($config);
+}
+
 /**
  * Documento normalizado de una factura ($notaId = null) o nota crédito, listo para el conector.
  * Devuelve ['documento' => array|null, 'errores' => [], 'factura' => fila]
@@ -117,7 +137,8 @@ function feConstruirDocumento(PDO $pdo, int $facturaId, int $clinicaId, ?int $no
                                   r.numero_resolucion, r.prefijo, r.numero_inicial, r.numero_final, r.fecha_resolucion, r.fecha_vencimiento, r.clave_tecnica,
                                   u.nombre AS paciente, u.email AS email_paciente, pd.tipo_documento, pd.documento_identidad, pd.direccion AS dir_paciente,
                                   pd.telefono_contacto, pd.municipio_residencia,
-                                  ct.numero_contrato, ct.numero_poliza, e.nombre AS eps, e.nit AS nit_eps
+                                  ct.numero_contrato, ct.numero_poliza, e.nombre AS eps, e.nit AS nit_eps,
+                                  e.email AS email_eps, e.direccion AS dir_eps, e.municipio AS mun_eps
                            FROM facturas f
                            INNER JOIN centros_medicos c ON c.id = f.centro_id
                            LEFT JOIN dian_resoluciones r ON r.id = f.dian_resolucion_id
@@ -142,6 +163,8 @@ function feConstruirDocumento(PDO $pdo, int $facturaId, int $clinicaId, ?int $no
         }
     }
 
+    $config = feConfiguracion($pdo, (int) $f['centro_id']);
+
     // ---------- Emisor (la sede) ----------
     $sede = 'Sede «' . $f['nombre_centro'] . '»';
     [$nitEmisor, $dvEmisor] = feNitYDv($f['nit_sede']);
@@ -159,14 +182,15 @@ function feConstruirDocumento(PDO $pdo, int $facturaId, int $clinicaId, ?int $no
             $errores[] = "EPS «{$f['eps']}»: falta el NIT. Regístrelo en Área financiera › Gestión EPS.";
         }
         $adquiriente = ['tipo_persona' => 'juridica', 'tipo_documento' => 'NI', 'numero' => $nitEps, 'dv' => $dvEps,
-            'nombre' => $f['eps'], 'email' => null, 'direccion' => null, 'municipio' => null];
+            'nombre' => $f['eps'], 'email' => $f['email_eps'], 'telefono' => null, 'direccion' => $f['dir_eps'], 'municipio' => feMunicipio($pdo, $f['mun_eps'])];
     } else {
-        $docPaciente = trim((string) $f['documento_identidad']);
+        $docPaciente = preg_replace('/[^A-Za-z0-9]/', '', (string) $f['documento_identidad']);
         if ($docPaciente === '') {
             $errores[] = "Paciente «{$f['paciente']}»: falta el documento de identidad.";
         }
         $adquiriente = ['tipo_persona' => 'natural', 'tipo_documento' => $f['tipo_documento'] ?: 'CC', 'numero' => $docPaciente, 'dv' => null,
-            'nombre' => $f['paciente'], 'email' => $f['email_paciente'], 'direccion' => $f['dir_paciente'], 'municipio' => $f['municipio_residencia']];
+            'nombre' => $f['paciente'], 'email' => $f['email_paciente'], 'telefono' => $f['telefono_contacto'], 'direccion' => $f['dir_paciente'],
+            'municipio' => feMunicipio($pdo, $f['municipio_residencia'])];
     }
 
     // ---------- Campos del sector salud (Documento Técnico 2) ----------
@@ -182,10 +206,13 @@ function feConstruirDocumento(PDO $pdo, int $facturaId, int $clinicaId, ?int $no
         'tipo_operacion' => $recaudo > 0 ? 'SS-Reporte' : 'SS-SinAporte',
         'codigo_prestador' => $f['codigo_habilitacion'],
         'modalidad_pago' => $f['modalidad_pago'],
+        'modalidad_pago_nombre' => catalogoRips($pdo, 'modalidadPago')[$f['modalidad_pago']] ?? null,
         'cobertura_plan' => $f['cobertura_plan'],
+        'cobertura_plan_nombre' => catalogoRips($pdo, 'coberturaPlan')[$f['cobertura_plan']] ?? null,
         'numero_contrato' => $f['numero_contrato'],
         'numero_poliza' => $f['numero_poliza'],
         'factura_sin_contrato' => $f['factura_sin_contrato'],
+        'factura_sin_contrato_nombre' => catalogoRips($pdo, 'facturaSinContrato')[$f['factura_sin_contrato']] ?? null,
         'copago' => feMonto($f['concepto_recaudo'] === '01' ? $recaudo : 0),
         'cuota_moderadora' => feMonto($f['concepto_recaudo'] === '02' ? $recaudo : 0),
         'pagos_compartidos' => feMonto($f['concepto_recaudo'] === '03' ? $recaudo : 0),
@@ -217,6 +244,14 @@ function feConstruirDocumento(PDO $pdo, int $facturaId, int $clinicaId, ?int $no
     }
     $total = (float) ($nota ? $nota['total'] : $f['total']);
 
+    // Periodo de la prestación: de la primera a la última cita facturada (sin citas, el día de la factura)
+    $stmt = $pdo->prepare("SELECT MIN(cm.fecha_cita) AS inicio, MAX(cm.fecha_cita) AS fin
+                           FROM factura_detalles fd INNER JOIN citas_medicas cm ON cm.id = fd.cita_id WHERE fd.factura_id = ?");
+    $stmt->execute([$facturaId]);
+    $citas = $stmt->fetch(PDO::FETCH_ASSOC);
+    $diaFactura = date('Y-m-d', strtotime($f['fecha_emision']));
+    $periodo = ['inicio' => $citas['inicio'] ?: $diaFactura, 'fin' => $citas['fin'] ?: $diaFactura];
+
     $fechaEmision = strtotime($nota ? $nota['fecha_emision'] : $f['fecha_emision']);
     $documento = [
         'tipo' => $nota ? 'nota_credito' : 'factura',
@@ -227,7 +262,11 @@ function feConstruirDocumento(PDO $pdo, int $facturaId, int $clinicaId, ?int $no
         'moneda' => 'COP',
         'forma_pago' => $f['metodo_pago'] === 'CREDITO_EPS' ? '2' : '1',
         'medio_pago' => FE_MEDIOS_PAGO[$f['metodo_pago']] ?? 'ZZZ',
-        'emisor' => ['nit' => $nitEmisor, 'dv' => $dvEmisor, 'razon_social' => $f['nombre_centro'], 'direccion' => $f['dir_sede'],
+        'fecha_vencimiento' => date('Y-m-d', $f['metodo_pago'] === 'CREDITO_EPS' ? strtotime('+' . FE_DIAS_CREDITO . ' days', $fechaEmision) : $fechaEmision),
+        'periodo' => $periodo,
+        'emisor' => ['nit' => $nitEmisor, 'dv' => $dvEmisor, 'razon_social' => $config['razon_social'] ?: $f['nombre_centro'], 'nombre_comercial' => $f['nombre_centro'],
+            'tipo_persona' => (int) $config['tipo_persona'] === 2 ? 'natural' : 'juridica', 'responsabilidades' => $config['responsabilidades'],
+            'tributo' => $config['tributo'], 'direccion' => $f['dir_sede'], 'municipio' => feMunicipio($pdo, $config['municipio']),
             'ciudad' => $f['ciudad_sede'], 'email' => $f['email_sede'], 'telefono' => $f['tel_sede']],
         'adquiriente' => $adquiriente,
         'salud' => $salud,
@@ -237,12 +276,14 @@ function feConstruirDocumento(PDO $pdo, int $facturaId, int $clinicaId, ?int $no
     ];
 
     if ($nota) {
-        // La nota crédito referencia la factura validada por la DIAN (con su CUFE)
-        $stmt = $pdo->prepare("SELECT cufe FROM fe_documentos WHERE factura_id = ? AND nota_id IS NULL AND estado = 'aceptado'");
-        $stmt->execute([$facturaId]);
-        $cufeFactura = $stmt->fetchColumn();
+        // La nota crédito referencia el CUFE de la factura: aceptada por la DIAN o, con software propio, al menos firmada
+        $propio = $config['proveedor'] === 'dian';
+        $reg = feRegistro($pdo, $facturaId);
+        $sirve = $reg && feVigente($reg, $config) && ($reg['estado'] === 'aceptado' || ($propio && $reg['estado'] === 'firmado'));
+        $cufeFactura = $sirve ? $reg['cufe'] : null;
         if (!$cufeFactura) {
-            $errores[] = "La factura {$f['numero_factura']} todavía no está aceptada por la DIAN: envíela primero; la nota crédito debe referenciar su CUFE.";
+            $errores[] = "La factura {$f['numero_factura']} todavía no está " . ($propio ? 'firmada: fírmela' : 'aceptada por la DIAN: envíela')
+                . ' primero; la nota crédito debe referenciar su CUFE.';
         }
         $documento['referencia'] = ['numero_factura' => numeroDocumentoFEV($f['numero_factura']), 'cufe' => $cufeFactura ?: null,
             'fecha_factura' => date('Y-m-d', strtotime($f['fecha_emision'])), 'concepto_correccion' => (string) $nota['concepto'],
@@ -263,8 +304,8 @@ function feConstruirDocumento(PDO $pdo, int $facturaId, int $clinicaId, ?int $no
 interface ConectorFacturaElectronica
 {
     /**
-     * @return array ['estado' => aceptado|rechazado|enviado|error, 'cufe' => ?string, 'qr_url' => ?string,
-     *                'mensaje' => string, 'respuesta' => array]
+     * @return array ['estado' => aceptado|rechazado|enviado|firmado|error, 'cufe' => ?string, 'qr_url' => ?string,
+     *                'mensaje' => string, 'respuesta' => array, 'xml' => ?string (XML firmado, si el conector lo entrega)]
      */
     public function enviar(array $documento, array $config): array;
 }
@@ -311,10 +352,12 @@ function feUrlConsulta(string $cufe, string $ambiente): string
     return "https://$host/document/searchqr?documentkey=$cufe";
 }
 
-/** Registro del envío de un documento (o null si nunca se ha enviado). */
+/** Registro del envío de un documento (o null si nunca se ha enviado). El XML firmado se pide aparte porque pesa. */
 function feRegistro(PDO $pdo, int $facturaId, ?int $notaId = null): ?array
 {
-    $stmt = $pdo->prepare("SELECT * FROM fe_documentos WHERE factura_id = ? AND nota_id <=> ? ORDER BY id DESC LIMIT 1");
+    $stmt = $pdo->prepare("SELECT id, proveedor, ambiente, estado, cufe, qr_url, documento, mensaje, intentos, fecha_envio, fecha_respuesta, firmado_en, numero,
+                                  xml IS NOT NULL AS tiene_xml
+                           FROM fe_documentos WHERE factura_id = ? AND nota_id <=> ? ORDER BY id DESC LIMIT 1");
     $stmt->execute([$facturaId, $notaId]);
     return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
 }
@@ -331,14 +374,16 @@ function feEnviar(PDO $pdo, int $facturaId, int $clinicaId, ?int $notaId = null,
     }
     try {
         // Primero: la factura debe ser de la clínica y de las sedes del usuario
-        $stmt = $pdo->prepare("SELECT id FROM facturas WHERE id = ? AND clinica_id = ? AND " . sqlEnSedes('centro_id'));
+        $stmt = $pdo->prepare("SELECT centro_id FROM facturas WHERE id = ? AND clinica_id = ? AND " . sqlEnSedes('centro_id'));
         $stmt->execute([$facturaId, $clinicaId]);
-        if (!$stmt->fetchColumn()) {
+        $centroId = (int) $stmt->fetchColumn();
+        if (!$centroId) {
             return ['ok' => false, 'estado' => 'error', 'mensaje' => 'La factura no existe o no pertenece a sus sedes.', 'cufe' => null];
         }
 
+        $config = feConfiguracion($pdo, $centroId);
         $previo = feRegistro($pdo, $facturaId, $notaId);
-        if ($previo && $previo['estado'] === 'aceptado') {
+        if ($previo && $previo['estado'] === 'aceptado' && feVigente($previo, $config)) {
             return ['ok' => true, 'estado' => 'aceptado', 'mensaje' => 'El documento ya estaba aceptado por la DIAN.', 'cufe' => $previo['cufe']];
         }
 
@@ -347,9 +392,8 @@ function feEnviar(PDO $pdo, int $facturaId, int $clinicaId, ?int $notaId = null,
             return ['ok' => false, 'estado' => 'error', 'mensaje' => implode(' ', $r['errores']), 'cufe' => null];
         }
         $f = $r['factura'];
-        $config = feConfiguracion($pdo, (int) $f['centro_id']);
         if (!feActivo($config)) {
-            return ['ok' => false, 'estado' => 'error', 'mensaje' => 'La sede no tiene configurado un proveedor de facturación electrónica (Área financiera › Factura electrónica).', 'cufe' => null];
+            return ['ok' => false, 'estado' => 'error', 'mensaje' => 'La sede no tiene configurada la facturación electrónica (Área financiera › Factura electrónica).', 'cufe' => null];
         }
 
         $numero = $notaId ? $r['nota']['numero_nota'] : $f['numero_factura'];
@@ -372,24 +416,29 @@ function feEnviar(PDO $pdo, int $facturaId, int $clinicaId, ?int $notaId = null,
                 $resultado = ['estado' => 'error', 'cufe' => null, 'qr_url' => null, 'mensaje' => 'No hubo comunicación con el proveedor tecnológico. Reintente más tarde.', 'respuesta' => []];
             }
         }
+        if ($previo && $previo['estado'] === 'firmado' && $resultado['estado'] === 'error' && $config['proveedor'] === 'dian') {
+            // Al volver a firmar algo falló: se conserva el XML firmado que ya había
+            return ['ok' => false, 'estado' => 'error', 'mensaje' => $resultado['mensaje'] . ' Se conserva el XML firmado anterior.', 'cufe' => $previo['cufe']];
+        }
         if ($resultado['estado'] === 'aceptado' && $resultado['cufe'] && !$resultado['qr_url'] && $config['proveedor'] !== 'simulado') {
             $resultado['qr_url'] = feUrlConsulta($resultado['cufe'], $config['ambiente']);
         }
 
-        $pdo->prepare("UPDATE fe_documentos SET proveedor = ?, ambiente = ?, estado = ?, cufe = ?, qr_url = ?, documento = ?, respuesta = ?, mensaje = ?,
+        $pdo->prepare("UPDATE fe_documentos SET proveedor = ?, ambiente = ?, estado = ?, cufe = ?, qr_url = ?, documento = ?, respuesta = ?, mensaje = ?, xml = ?, firmado_en = ?,
                               intentos = intentos + 1, usuario_id = ?, fecha_envio = NOW(), fecha_respuesta = NOW() WHERE id = ?")
             ->execute([$config['proveedor'], $config['ambiente'], $resultado['estado'], $resultado['cufe'], $resultado['qr_url'],
                 $r['documento'] ? json_encode($r['documento'], JSON_UNESCAPED_UNICODE) : null,
-                json_encode($resultado['respuesta'] ?? [], JSON_UNESCAPED_UNICODE), mb_substr($resultado['mensaje'], 0, 1000), $usuarioId, $registroId]);
+                json_encode($resultado['respuesta'] ?? [], JSON_UNESCAPED_UNICODE), mb_substr($resultado['mensaje'], 0, 1000),
+                $resultado['xml'] ?? null, !empty($resultado['xml']) ? date('Y-m-d H:i:s') : null, $usuarioId, $registroId]);
 
         // El estado y el CUFE quedan también en la factura / nota (campos preparados en la migración 007)
         $tabla = $notaId ? 'notas_credito' : 'facturas';
         $pdo->prepare("UPDATE $tabla SET cufe = ?, estado_dian = ? WHERE id = ?")->execute([$resultado['cufe'], $resultado['estado'], $notaId ?: $facturaId]);
 
-        auditar($pdo, 'factura_electronica', 'enviar', $registroId, "Envió a la DIAN " . ($notaId ? 'la nota crédito ' : 'la factura ') . "$numero: {$resultado['estado']}",
+        auditar($pdo, 'factura_electronica', 'enviar', $registroId, ($config['proveedor'] === 'dian' ? 'Generó y firmó ' : 'Envió a la DIAN ') . ($notaId ? 'la nota crédito ' : 'la factura ') . "$numero: {$resultado['estado']}",
             null, ['proveedor' => $config['proveedor'], 'ambiente' => $config['ambiente'], 'estado' => $resultado['estado'], 'cufe' => $resultado['cufe']]);
 
-        return ['ok' => $resultado['estado'] === 'aceptado', 'estado' => $resultado['estado'], 'mensaje' => $resultado['mensaje'], 'cufe' => $resultado['cufe']];
+        return ['ok' => in_array($resultado['estado'], ['aceptado', 'firmado'], true), 'estado' => $resultado['estado'], 'mensaje' => $resultado['mensaje'], 'cufe' => $resultado['cufe']];
     } catch (Throwable $e) {
         error_log('Facturación electrónica: ' . $e->getMessage());
         return ['ok' => false, 'estado' => 'error', 'mensaje' => 'No se pudo registrar el envío a la DIAN.', 'cufe' => null];
@@ -409,9 +458,14 @@ function feEnvioAutomatico(PDO $pdo, int $facturaId, int $clinicaId, ?int $notaI
             return '';
         }
         $r = feEnviar($pdo, $facturaId, $clinicaId, $notaId, $usuarioId);
+        if ($r['estado'] === 'firmado') {
+            return ' Factura electrónica: firmada, sin enviar a la DIAN.';
+        }
         return $r['ok'] ? ' Factura electrónica: aceptada.' : ' Factura electrónica: ' . FE_ESTADOS[$r['estado']][0] . ' — ' . $r['mensaje'];
     } catch (Throwable $e) {
         error_log('Facturación electrónica (envío automático): ' . $e->getMessage());
         return ' Factura electrónica: no se pudo enviar; reintente desde Área financiera › Factura electrónica.';
     }
 }
+
+require_once __DIR__ . '/fe_dian.php';
