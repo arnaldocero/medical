@@ -25,7 +25,7 @@ const FE_AMBIENTES = ['pruebas' => 'Pruebas (habilitación DIAN)', 'produccion' 
 
 const FE_ESTADOS = [
     'pendiente' => ['Pendiente', 'secondary'],
-    'firmado'   => ['Firmada, sin enviar a la DIAN', 'primary'],
+    'firmado'   => ['Firmada, pendiente de envío', 'primary'],
     'enviado'   => ['Enviada, esperando DIAN', 'info'],
     'aceptado'  => ['Aceptada por la DIAN', 'success'],
     'rechazado' => ['Rechazada por la DIAN', 'danger'],
@@ -119,10 +119,13 @@ function feMunicipio(PDO $pdo, ?string $codigo): ?array
     return $nombre ? ['codigo' => $codigo, 'nombre' => $nombre, 'departamento' => substr($codigo, 0, 2)] : null;
 }
 
-/** Lo hecho en modo simulado deja de contar cuando la sede pasa a facturar de verdad. */
+/** Lo simulado y lo aceptado en pruebas dejan de contar cuando la sede pasa a facturar de verdad. */
 function feVigente(array $registro, array $config): bool
 {
-    return $registro['proveedor'] !== 'simulado' || $config['proveedor'] === 'simulado' || !feActivo($config);
+    if ($registro['proveedor'] === 'simulado') {
+        return $config['proveedor'] === 'simulado' || !feActivo($config);
+    }
+    return $registro['ambiente'] === 'produccion' || $config['ambiente'] !== 'produccion' || !feActivo($config);
 }
 
 /**
@@ -276,17 +279,15 @@ function feConstruirDocumento(PDO $pdo, int $facturaId, int $clinicaId, ?int $no
     ];
 
     if ($nota) {
-        // La nota crédito referencia el CUFE de la factura: aceptada por la DIAN o, con software propio, al menos firmada
-        $propio = $config['proveedor'] === 'dian';
+        // La nota crédito referencia el CUFE de la factura aceptada por la DIAN
         $reg = feRegistro($pdo, $facturaId);
-        $sirve = $reg && feVigente($reg, $config) && ($reg['estado'] === 'aceptado' || ($propio && $reg['estado'] === 'firmado'));
+        $sirve = $reg && feVigente($reg, $config) && $reg['estado'] === 'aceptado';
         $cufeFactura = $sirve ? $reg['cufe'] : null;
         if (!$cufeFactura) {
-            $errores[] = "La factura {$f['numero_factura']} todavía no está " . ($propio ? 'firmada: fírmela' : 'aceptada por la DIAN: envíela')
-                . ' primero; la nota crédito debe referenciar su CUFE.';
+            $errores[] = "La factura {$f['numero_factura']} todavía no está aceptada por la DIAN: envíela primero; la nota crédito debe referenciar su CUFE.";
         }
         $documento['referencia'] = ['numero_factura' => numeroDocumentoFEV($f['numero_factura']), 'cufe' => $cufeFactura ?: null,
-            'fecha_factura' => date('Y-m-d', strtotime($f['fecha_emision'])), 'concepto_correccion' => (string) $nota['concepto'],
+            'fecha_factura' => ($sirve ? json_decode((string) $reg['documento'], true)['fecha'] ?? null : null) ?: date('Y-m-d', strtotime($f['fecha_emision'])), 'concepto_correccion' => (string) $nota['concepto'],
             'descripcion' => $nota['motivo']];
     } else {
         if (!$f['numero_resolucion']) {
@@ -304,10 +305,17 @@ function feConstruirDocumento(PDO $pdo, int $facturaId, int $clinicaId, ?int $no
 interface ConectorFacturaElectronica
 {
     /**
+     * @param array $registro fila de fe_documentos (vacía si el conector no la necesita)
      * @return array ['estado' => aceptado|rechazado|enviado|firmado|error, 'cufe' => ?string, 'qr_url' => ?string,
      *                'mensaje' => string, 'respuesta' => array, 'xml' => ?string (XML firmado, si el conector lo entrega)]
      */
-    public function enviar(array $documento, array $config): array;
+    public function enviar(array $documento, array $config, array $registro = []): array;
+
+    /**
+     * Estado de un documento que quedó 'enviado' (sin respuesta definitiva). Se llama antes de volver a enviarlo.
+     * @return array|null lo mismo que enviar(), sin 'cufe' ni 'xml'; null si la entidad no tiene el documento
+     */
+    public function consultar(array $registro, array $config): ?array;
 }
 
 /**
@@ -316,7 +324,12 @@ interface ConectorFacturaElectronica
  */
 class ConectorFESimulado implements ConectorFacturaElectronica
 {
-    public function enviar(array $documento, array $config): array
+    public function consultar(array $registro, array $config): ?array
+    {
+        return null;   // responde siempre de una vez
+    }
+
+    public function enviar(array $documento, array $config, array $registro = []): array
     {
         $ambiente = ($config['ambiente'] ?? 'pruebas') === 'produccion' ? '1' : '2';
         $total = $documento['totales']['total'];
@@ -356,6 +369,7 @@ function feUrlConsulta(string $cufe, string $ambiente): string
 function feRegistro(PDO $pdo, int $facturaId, ?int $notaId = null): ?array
 {
     $stmt = $pdo->prepare("SELECT id, proveedor, ambiente, estado, cufe, qr_url, documento, mensaje, intentos, fecha_envio, fecha_respuesta, firmado_en, numero,
+                                  track_id, validado_en, correo_estado, correo_para, correo_en,
                                   xml IS NOT NULL AS tiene_xml
                            FROM fe_documentos WHERE factura_id = ? AND nota_id <=> ? ORDER BY id DESC LIMIT 1");
     $stmt->execute([$facturaId, $notaId]);
@@ -363,8 +377,9 @@ function feRegistro(PDO $pdo, int $facturaId, ?int $notaId = null): ?array
 }
 
 /**
- * Envía una factura o nota crédito al proveedor de su sede y guarda el resultado.
- * Nunca lanza excepciones: devuelve ['ok' => bool, 'estado' => ..., 'mensaje' => ..., 'cufe' => ...].
+ * Envía una factura o nota crédito a la DIAN (con el conector de su sede) y guarda el resultado.
+ * Si había quedado sin respuesta, primero consulta. Nunca lanza excepciones:
+ * devuelve ['ok' => bool, 'estado' => ..., 'mensaje' => ..., 'cufe' => ...].
  */
 function feEnviar(PDO $pdo, int $facturaId, int $clinicaId, ?int $notaId = null, ?int $usuarioId = null): array
 {
@@ -387,64 +402,114 @@ function feEnviar(PDO $pdo, int $facturaId, int $clinicaId, ?int $notaId = null,
             return ['ok' => true, 'estado' => 'aceptado', 'mensaje' => 'El documento ya estaba aceptado por la DIAN.', 'cufe' => $previo['cufe']];
         }
 
+        $conector = feConector($config['proveedor']);
+        $completo = $previo ? feRegistroCompleto($pdo, (int) $previo['id']) : [];
+        $actor = ['factura' => $facturaId, 'nota' => $notaId, 'usuario' => $usuarioId];
+
+        // La DIAN pudo haberlo recibido: se consulta con los datos de ese envío antes de mandar otro
+        if ($previo && $previo['estado'] === 'enviado' && $conector && $previo['proveedor'] === $config['proveedor']) {
+            $consulta = $conector->consultar($completo, $config);
+            if ($consulta !== null) {
+                return feGuardarResultado($pdo, $completo, $consulta + ['cufe' => $previo['cufe'], 'qr_url' => $previo['qr_url'], 'conservar' => true], $actor);
+            }
+        }
+
         $r = feConstruirDocumento($pdo, $facturaId, $clinicaId, $notaId);
         if (!$r['factura']) {
             return ['ok' => false, 'estado' => 'error', 'mensaje' => implode(' ', $r['errores']), 'cufe' => null];
         }
-        $f = $r['factura'];
-        if (!feActivo($config)) {
+        if (!$conector) {
             return ['ok' => false, 'estado' => 'error', 'mensaje' => 'La sede no tiene configurada la facturación electrónica (Área financiera › Factura electrónica).', 'cufe' => null];
         }
 
-        $numero = $notaId ? $r['nota']['numero_nota'] : $f['numero_factura'];
         if (!$previo) {
             $pdo->prepare("INSERT INTO fe_documentos (clinica_id, centro_id, factura_id, nota_id, tipo, numero, proveedor, ambiente, estado, usuario_id)
                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pendiente', ?)")
-                ->execute([$clinicaId, $f['centro_id'], $facturaId, $notaId, $notaId ? 'nota_credito' : 'factura', $numero, $config['proveedor'], $config['ambiente'], $usuarioId]);
-            $registroId = (int) $pdo->lastInsertId();
-        } else {
-            $registroId = (int) $previo['id'];
+                ->execute([$clinicaId, $centroId, $facturaId, $notaId, $notaId ? 'nota_credito' : 'factura', $notaId ? $r['nota']['numero_nota'] : $r['factura']['numero_factura'],
+                    $config['proveedor'], $config['ambiente'], $usuarioId]);
+            $completo = feRegistroCompleto($pdo, (int) $pdo->lastInsertId());
         }
 
         if ($r['errores']) {
-            $resultado = ['estado' => 'error', 'cufe' => null, 'qr_url' => null, 'mensaje' => implode(' | ', $r['errores']), 'respuesta' => []];
+            $resultado = ['estado' => 'error', 'mensaje' => implode(' | ', $r['errores'])];
         } else {
+            if ($config['proveedor'] === 'dian' && !$completo['archivo']) {
+                $completo['archivo'] = feSiguienteArchivo($pdo, $r['documento']['emisor']['nit']);
+                $pdo->prepare("UPDATE fe_documentos SET archivo = ? WHERE id = ?")->execute([$completo['archivo'], $completo['id']]);
+            }
             try {
-                $resultado = feConector($config['proveedor'])->enviar($r['documento'], $config);
+                $resultado = $conector->enviar($r['documento'], $config, $completo);
             } catch (Throwable $e) {
                 error_log('Facturación electrónica: ' . $e->getMessage());
-                $resultado = ['estado' => 'error', 'cufe' => null, 'qr_url' => null, 'mensaje' => 'No hubo comunicación con el proveedor tecnológico. Reintente más tarde.', 'respuesta' => []];
+                $resultado = ['estado' => 'error', 'mensaje' => 'No hubo comunicación con el servicio de facturación. Reintente más tarde.'];
             }
         }
-        if ($previo && $previo['estado'] === 'firmado' && $resultado['estado'] === 'error' && $config['proveedor'] === 'dian') {
-            // Al volver a firmar algo falló: se conserva el XML firmado que ya había
+        if ($previo && in_array($previo['estado'], ['firmado', 'enviado'], true) && $previo['tiene_xml'] && $resultado['estado'] === 'error' && $config['proveedor'] === 'dian') {
+            // No se pudo rehacer: se conserva el documento firmado que ya había
             return ['ok' => false, 'estado' => 'error', 'mensaje' => $resultado['mensaje'] . ' Se conserva el XML firmado anterior.', 'cufe' => $previo['cufe']];
         }
-        if ($resultado['estado'] === 'aceptado' && $resultado['cufe'] && !$resultado['qr_url'] && $config['proveedor'] !== 'simulado') {
+        if ($resultado['estado'] === 'aceptado' && !empty($resultado['cufe']) && empty($resultado['qr_url']) && $config['proveedor'] !== 'simulado') {
             $resultado['qr_url'] = feUrlConsulta($resultado['cufe'], $config['ambiente']);
         }
-
-        $pdo->prepare("UPDATE fe_documentos SET proveedor = ?, ambiente = ?, estado = ?, cufe = ?, qr_url = ?, documento = ?, respuesta = ?, mensaje = ?, xml = ?, firmado_en = ?,
-                              intentos = intentos + 1, usuario_id = ?, fecha_envio = NOW(), fecha_respuesta = NOW() WHERE id = ?")
-            ->execute([$config['proveedor'], $config['ambiente'], $resultado['estado'], $resultado['cufe'], $resultado['qr_url'],
-                $r['documento'] ? json_encode($r['documento'], JSON_UNESCAPED_UNICODE) : null,
-                json_encode($resultado['respuesta'] ?? [], JSON_UNESCAPED_UNICODE), mb_substr($resultado['mensaje'], 0, 1000),
-                $resultado['xml'] ?? null, !empty($resultado['xml']) ? date('Y-m-d H:i:s') : null, $usuarioId, $registroId]);
-
-        // El estado y el CUFE quedan también en la factura / nota (campos preparados en la migración 007)
-        $tabla = $notaId ? 'notas_credito' : 'facturas';
-        $pdo->prepare("UPDATE $tabla SET cufe = ?, estado_dian = ? WHERE id = ?")->execute([$resultado['cufe'], $resultado['estado'], $notaId ?: $facturaId]);
-
-        auditar($pdo, 'factura_electronica', 'enviar', $registroId, ($config['proveedor'] === 'dian' ? 'Generó y firmó ' : 'Envió a la DIAN ') . ($notaId ? 'la nota crédito ' : 'la factura ') . "$numero: {$resultado['estado']}",
-            null, ['proveedor' => $config['proveedor'], 'ambiente' => $config['ambiente'], 'estado' => $resultado['estado'], 'cufe' => $resultado['cufe']]);
-
-        return ['ok' => in_array($resultado['estado'], ['aceptado', 'firmado'], true), 'estado' => $resultado['estado'], 'mensaje' => $resultado['mensaje'], 'cufe' => $resultado['cufe']];
+        $completo = ['proveedor' => $config['proveedor'], 'ambiente' => $config['ambiente']] + $completo;
+        return feGuardarResultado($pdo, $completo, $resultado + ['documento' => $r['documento']], $actor);
     } catch (Throwable $e) {
         error_log('Facturación electrónica: ' . $e->getMessage());
         return ['ok' => false, 'estado' => 'error', 'mensaje' => 'No se pudo registrar el envío a la DIAN.', 'cufe' => null];
     } finally {
         $pdo->query("SELECT RELEASE_LOCK(" . $pdo->quote($bloqueo) . ")");
     }
+}
+
+/** Nombre de archivo DIAN sin prefijo (numeral 6.5.7): NIT a 10 dígitos + 000 (software propio) + año + consecutivo hexadecimal del año. */
+function feSiguienteArchivo(PDO $pdo, string $nit): string
+{
+    $pdo->prepare("INSERT INTO fe_archivos (nit, anio, ultimo) VALUES (?, ?, LAST_INSERT_ID(1)) ON DUPLICATE KEY UPDATE ultimo = LAST_INSERT_ID(ultimo + 1)")
+        ->execute([$nit, (int) date('Y')]);
+    return sprintf('%010s000%s%08X', $nit, date('y'), (int) $pdo->query("SELECT LAST_INSERT_ID()")->fetchColumn());
+}
+
+/** Guarda la respuesta del conector en el registro y en la factura o nota. Si quedó aceptada en producción, la envía al cliente. */
+function feGuardarResultado(PDO $pdo, array $registro, array $resultado, array $actor): array
+{
+    $resultado += ['cufe' => null, 'qr_url' => null, 'respuesta' => [], 'track_id' => null, 'respuesta_xml' => null];
+    $campos = [
+        'proveedor' => $registro['proveedor'], 'ambiente' => $registro['ambiente'], 'estado' => $resultado['estado'], 'cufe' => $resultado['cufe'], 'qr_url' => $resultado['qr_url'],
+        'respuesta' => json_encode($resultado['respuesta'], JSON_UNESCAPED_UNICODE), 'mensaje' => mb_substr($resultado['mensaje'], 0, 1000),
+        'track_id' => $resultado['track_id'], 'respuesta_xml' => $resultado['respuesta_xml'], 'validado_en' => $resultado['estado'] === 'aceptado' ? date('Y-m-d H:i:s') : null,
+    ];
+    if (empty($resultado['conservar'])) {
+        $xml = $resultado['xml'] ?? null;
+        $campos += [
+            'documento' => !empty($resultado['documento']) ? json_encode($resultado['documento'], JSON_UNESCAPED_UNICODE) : null,
+            'xml' => $xml, 'huella' => $resultado['huella'] ?? null,
+            'firmado_en' => $xml ? ($xml === $registro['xml'] ? $registro['firmado_en'] : date('Y-m-d H:i:s')) : null,
+        ];
+    }
+    $pdo->prepare("UPDATE fe_documentos SET " . implode(' = ?, ', array_keys($campos)) . " = ?, intentos = intentos + 1, usuario_id = COALESCE(?, usuario_id),
+                          fecha_envio = NOW(), fecha_respuesta = NOW() WHERE id = ?")
+        ->execute([...array_values($campos), $actor['usuario'], $registro['id']]);
+
+    // El estado y el CUFE quedan también en la factura / nota (campos preparados en la migración 007)
+    $tabla = $actor['nota'] ? 'notas_credito' : 'facturas';
+    $pdo->prepare("UPDATE $tabla SET cufe = ?, estado_dian = ? WHERE id = ?")->execute([$resultado['cufe'], $resultado['estado'], $actor['nota'] ?: $actor['factura']]);
+
+    auditar($pdo, 'factura_electronica', 'enviar', $registro['id'], (empty($resultado['conservar']) ? 'Envió a la DIAN ' : 'Consultó en la DIAN ')
+        . ($actor['nota'] ? 'la nota crédito ' : 'la factura ') . "{$registro['numero']}: {$resultado['estado']}",
+        null, ['proveedor' => $registro['proveedor'], 'ambiente' => $registro['ambiente'], 'estado' => $resultado['estado'], 'cufe' => $resultado['cufe']],
+        $actor['usuario'] ? [] : ['clinica' => $registro['clinica_id']]);
+
+    $mensaje = $resultado['mensaje'];
+    if ($resultado['estado'] === 'aceptado' && $registro['proveedor'] === 'dian' && $registro['ambiente'] === 'produccion') {
+        try {
+            $mensaje = rtrim($mensaje) . ' ' . feEnviarCorreo($pdo, (int) $registro['id'])['mensaje'];
+        } catch (Throwable $e) {
+            error_log('Correo de factura electrónica: ' . $e->getMessage());
+            $pdo->prepare("UPDATE fe_documentos SET correo_estado = 'fallido', correo_en = NOW(), correo_intentos = correo_intentos + 1 WHERE id = ?")->execute([$registro['id']]);
+            $mensaje .= ' No se pudo enviar por correo al cliente.';
+        }
+    }
+    return ['ok' => $resultado['estado'] === 'aceptado', 'estado' => $resultado['estado'], 'mensaje' => $mensaje, 'cufe' => $resultado['cufe']];
 }
 
 /** Envío automático tras emitir (si la sede lo tiene activo). Devuelve un texto para el mensaje al usuario, o ''. */
@@ -457,11 +522,10 @@ function feEnvioAutomatico(PDO $pdo, int $facturaId, int $clinicaId, ?int $notaI
         if (!feActivo($config) || !(int) $config['envio_automatico']) {
             return '';
         }
+        ConectorFEDian::$espera = 25;   // quien factura está esperando; lo que falte lo termina la tarea programada
         $r = feEnviar($pdo, $facturaId, $clinicaId, $notaId, $usuarioId);
-        if ($r['estado'] === 'firmado') {
-            return ' Factura electrónica: firmada, sin enviar a la DIAN.';
-        }
-        return $r['ok'] ? ' Factura electrónica: aceptada.' : ' Factura electrónica: ' . FE_ESTADOS[$r['estado']][0] . ' — ' . $r['mensaje'];
+        $estado = FE_ESTADOS[$r['estado']][0] ?? $r['estado'];
+        return $r['ok'] ? ' Factura electrónica: aceptada.' . ($config['proveedor'] === 'dian' ? ' ' . $r['mensaje'] : '') : " Factura electrónica: $estado — {$r['mensaje']}";
     } catch (Throwable $e) {
         error_log('Facturación electrónica (envío automático): ' . $e->getMessage());
         return ' Factura electrónica: no se pudo enviar; reintente desde Área financiera › Factura electrónica.';
@@ -469,3 +533,4 @@ function feEnvioAutomatico(PDO $pdo, int $facturaId, int $clinicaId, ?int $notaI
 }
 
 require_once __DIR__ . '/fe_dian.php';
+require_once __DIR__ . '/fe_correo.php';

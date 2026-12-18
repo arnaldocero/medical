@@ -55,8 +55,8 @@ include 'layout/sidebar.php';
                                         <?php endif; ?>
                                     </select>
                                     <div id="avisoPropio" class="alert alert-info small mt-2 mb-0" <?= $config['proveedor'] === 'dian' ? '' : 'hidden' ?>>
-                                        <i class="fas fa-info-circle"></i> Cada documento queda <strong>firmado, sin enviar</strong>: el envío a la DIAN todavía no está disponible
-                                        y la factura <strong>no tiene validez fiscal</strong> hasta que la DIAN la acepte.
+                                        <i class="fas fa-info-circle"></i> La factura <strong>solo tiene validez fiscal cuando la DIAN la acepta</strong> en el ambiente de producción.
+                                        En pruebas los documentos no valen y no se envían al cliente.
                                     </div>
                                     <?php if ($faltan): ?>
                                         <div class="alert alert-warning small mt-2 mb-0"><i class="fas fa-exclamation-triangle"></i> Falta <?= htmlspecialchars(implode(', ', $faltan)) ?>.</div>
@@ -147,6 +147,7 @@ include 'layout/sidebar.php';
                                     <div class="form-group">
                                         <label for="fe_test_set">TestSetId (habilitación DIAN)</label>
                                         <input type="text" name="test_set_id" id="fe_test_set" class="form-control no-mayusculas" value="<?= htmlspecialchars($config['test_set_id'] ?? '') ?>">
+                                        <small class="form-text text-muted">Solo durante las pruebas. Cuando la DIAN apruebe el set, bórrelo.</small>
                                     </div>
                                 </div>
                                 <div class="custom-control custom-switch mb-3">
@@ -205,11 +206,11 @@ include 'layout/sidebar.php';
                             <ol class="pl-3 mb-2">
                                 <li>Se emite la factura (o la nota crédito) en el sistema, con su numeración DIAN.</li>
                                 <li>El sistema arma el documento con los datos de la DIAN y los del sector salud: código del prestador, modalidad de pago, cobertura, contrato, copago y cuota moderadora.</li>
-                                <li>Con software propio, el sistema genera el XML oficial, calcula el <strong>CUFE</strong> (o CUDE en notas) y lo firma. Con un proveedor, él hace este paso.</li>
-                                <li>La DIAN lo valida. Al aceptarlo, la factura impresa muestra el CUFE y su código QR.</li>
+                                <li>Con software propio, el sistema genera el XML oficial, calcula el <strong>CUFE</strong> (o CUDE en notas), lo firma y lo envía. Con un proveedor, él hace este paso.</li>
+                                <li>La DIAN lo valida. Al aceptarlo, la factura impresa muestra el CUFE y su código QR, y el cliente recibe por correo el XML y el PDF.</li>
                                 <li>Con la factura aceptada se genera el <strong>RIPS</strong> y se valida en el MUV del Ministerio para obtener el CUV.</li>
                             </ol>
-                            <p class="text-muted mb-0">Si la DIAN rechaza un documento o no hay comunicación, queda marcado y se puede reintentar desde la tabla de abajo.</p>
+                            <p class="text-muted mb-0">Si la DIAN rechaza un documento, corrija lo que indica y vuelva a enviarlo desde la tabla de abajo. Si no hubo comunicación, el sistema lo intenta de nuevo por su cuenta.</p>
                         </div>
                     </div>
                 </div>

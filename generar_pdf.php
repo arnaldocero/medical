@@ -59,6 +59,7 @@ require_once 'config/facturacion_electronica.php';
 $fe = feRegistro($pdo, $factura_id, null);
 $feAceptada = $fe && $fe['estado'] === 'aceptado' && $fe['cufe'];
 $feSimulada = $feAceptada && $fe['proveedor'] === 'simulado';
+$fePruebas = $feAceptada && !$feSimulada && $fe['ambiente'] !== 'produccion';
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -176,6 +177,7 @@ $feSimulada = $feAceptada && $fe['proveedor'] === 'simulado';
                     <?php endif; ?>
                     Servicios de salud excluidos de IVA.
                     <?php if ($feSimulada): ?><br><strong style="color: #dc3545;">DOCUMENTO SIMULADO · SIN VALIDEZ FISCAL (no fue transmitido a la DIAN)</strong><?php endif; ?>
+                    <?php if ($fePruebas): ?><br><strong style="color: #dc3545;">AMBIENTE DE PRUEBAS DE LA DIAN · SIN VALIDEZ FISCAL</strong><?php endif; ?>
                 </td>
                 <td style="width: 130px; text-align: right; padding-top: 10px;"><div id="qrFactura" data-qr="<?= htmlspecialchars($feSimulada ? 'SIMULADO - SIN VALIDEZ FISCAL - CUFE ' . $fe['cufe'] : ($fe['qr_url'] ?: $fe['cufe'])) ?>"></div></td>
             </tr>

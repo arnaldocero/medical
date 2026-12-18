@@ -133,7 +133,7 @@ $(document).ready(function () {
             $('#parHoy').html(res.data.map(f => `<tr class="${f.estado === 'ANULADA' ? 'text-muted' : ''}">
                 <td class="text-nowrap">${f.hora}</td>
                 <td><strong>${esc(f.numero_factura)}</strong>${f.estado === 'ANULADA' ? ' <span class="badge badge-danger">Anulada</span>' : ''}
-                    ${f.estado_dian === 'aceptado' ? '<small class="d-block text-success"><i class="fas fa-check"></i> DIAN</small>' : ''}</td>
+                    ${f.estado_dian === 'aceptado' ? '<small class="d-block text-success"><i class="fas fa-check"></i> DIAN</small>' : (f.estado_dian === 'sin_validez' ? '<small class="d-block text-muted">DIAN: de prueba</small>' : '')}</td>
                 <td class="text-uppercase">${esc(f.paciente)}<small class="d-block text-muted text-normal">${esc(f.servicios || '')}</small></td>
                 <td class="text-right">${pesos(f.total)}</td>
                 <td><small>${metodos[f.metodo_pago] || esc(f.metodo_pago)}</small></td>

@@ -96,12 +96,15 @@ $feNota = feRegistro($pdo, (int) $nota['factura_id'], (int) $nota['id']);
         <div style="font-size: 12px; color: #555;">
             Emitida por: <?= htmlspecialchars($nota['emitida_por'] ?? '') ?> · Estado ante la DIAN: <?= htmlspecialchars(FE_ESTADOS[$nota['estado_dian']][0] ?? $nota['estado_dian']) ?>
             <?= $nota['cufe'] ? '<br>CUDE: <span style="word-break: break-all;">' . htmlspecialchars($nota['cufe']) . '</span>' : '' ?>
+            <?php if ($feNota && $feNota['estado'] === 'aceptado' && $feNota['proveedor'] !== 'simulado' && $feNota['ambiente'] !== 'produccion'): ?>
+                <br><strong style="color: #dc3545;">AMBIENTE DE PRUEBAS DE LA DIAN · SIN VALIDEZ FISCAL</strong>
+            <?php endif; ?>
             <?php if ($feNota && $feNota['proveedor'] === 'simulado'): ?>
                 <br><strong style="color: #dc3545;">DOCUMENTO SIMULADO · SIN VALIDEZ FISCAL (no fue transmitido a la DIAN)</strong>
             <?php endif; ?>
         </div>
         <div style="margin-top: 40px; font-size: 11px; text-align: center; color: #777;">
-            Representación impresa de la nota crédito registrada en el sistema. La validación electrónica ante la DIAN se realiza mediante el proveedor tecnológico.
+            Representación impresa de la nota crédito registrada en el sistema. El estado ante la DIAN es el que se indica arriba.
         </div>
     </div>
 </body>

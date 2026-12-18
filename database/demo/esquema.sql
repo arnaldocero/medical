@@ -1,4 +1,4 @@
--- Estructura completa de Medical Creations (migraciones 001 a 023 incluidas) para el ambiente de DEMOSTRACIÓN.
+-- Estructura completa de Medical Creations (migraciones 001 a 024 incluidas) para el ambiente de DEMOSTRACIÓN.
 -- Generado desde la base de pruebas; la carga scripts/demo/crear_demo.php. No contiene datos de personas.
 
 
@@ -428,6 +428,13 @@ CREATE TABLE `facturas` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `fe_archivos` (
+  nit VARCHAR(15) NOT NULL,
+  anio SMALLINT NOT NULL,
+  ultimo INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (nit, anio)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `fe_configuracion` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `clinica_id` int(11) NOT NULL,
@@ -481,6 +488,15 @@ CREATE TABLE `fe_documentos` (
   `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
   `xml` longtext DEFAULT NULL COMMENT 'XML firmado',
   `firmado_en` datetime DEFAULT NULL,
+  `archivo` varchar(30) DEFAULT NULL COMMENT 'Nombre DIAN sin prefijo: NIT + 000 + año + consecutivo hexadecimal',
+  `huella` char(64) DEFAULT NULL COMMENT 'Datos con que se firmó: si no cambian, se reenvía el mismo XML',
+  `track_id` varchar(100) DEFAULT NULL COMMENT 'Número de atención del set de pruebas',
+  `respuesta_xml` longtext DEFAULT NULL COMMENT 'ApplicationResponse: validación de la DIAN',
+  `validado_en` datetime DEFAULT NULL,
+  `correo_estado` varchar(12) DEFAULT NULL COMMENT 'enviado, fallido o sin_correo',
+  `correo_para` varchar(150) DEFAULT NULL,
+  `correo_en` datetime DEFAULT NULL,
+  `correo_intentos` tinyint(4) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_fe_doc` (`factura_id`,`nota_id`),
   KEY `idx_fe_estado` (`estado`),

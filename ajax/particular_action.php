@@ -156,7 +156,7 @@ try {
         $stmt = $pdo->prepare("SELECT f.id, f.numero_factura, f.fecha_emision, f.total, f.metodo_pago, f.estado, u.nombre AS paciente,
                                       (SELECT GROUP_CONCAT(s.nombre_servicio SEPARATOR ' + ') FROM factura_detalles fd INNER JOIN servicios s ON s.id = fd.servicio_id WHERE fd.factura_id = f.id) AS servicios,
                                       (SELECT cm.estado FROM factura_detalles fd INNER JOIN citas_medicas cm ON cm.id = fd.cita_id WHERE fd.factura_id = f.id LIMIT 1) AS estado_cita,
-                                      (SELECT fe.estado FROM fe_documentos fe WHERE fe.factura_id = f.id AND fe.nota_id IS NULL ORDER BY fe.id DESC LIMIT 1) AS estado_dian
+                                      (SELECT IF(fe.estado = 'aceptado' AND (fe.proveedor = 'simulado' OR fe.ambiente <> 'produccion'), 'sin_validez', fe.estado) FROM fe_documentos fe WHERE fe.factura_id = f.id AND fe.nota_id IS NULL ORDER BY fe.id DESC LIMIT 1) AS estado_dian
                                FROM facturas f INNER JOIN usuarios_clinicas u ON u.id = f.paciente_id
                                WHERE f.clinica_id = ? AND f.centro_id = ? AND f.contrato_id IS NULL AND DATE(f.fecha_emision) = CURDATE() AND " . sqlFacturaAsistida('f.id') . "
                                ORDER BY f.id DESC");

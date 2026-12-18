@@ -174,6 +174,11 @@ try {
             $d['tiene_xml'] = (int) ($reg['tiene_xml'] ?? 0);
             $d['propio'] = $config['proveedor'] === 'dian';
             $d['puede_enviar'] = !($reg && $reg['estado'] === 'aceptado' && feVigente($reg, $config));
+            $d['ambiente'] = $reg['ambiente'] ?? null;
+            $d['entregable'] = $reg && $reg['estado'] === 'aceptado' && $reg['proveedor'] === 'dian' && (int) $reg['tiene_xml'];
+            $d['correo'] = $reg['correo_estado'] ?? null;
+            $d['correo_para'] = $reg['correo_para'] ?? null;
+            $d['correo_cliente'] = $d['entregable'] ? (json_decode((string) $reg['documento'], true)['adquiriente']['email'] ?? '') : '';
             $d['intentos'] = (int) ($reg['intentos'] ?? 0);
             $d['fecha_txt'] = date('d/m/Y h:i A', strtotime($d['fecha']));
         }
@@ -184,8 +189,34 @@ try {
     if ($action === 'enviar') {
         $facturaId = intval($_POST['factura_id'] ?? 0);
         $notaId = intval($_POST['nota_id'] ?? 0) ?: null;
+        session_write_close();   // no frenar las otras pestañas mientras contesta la DIAN
         $r = feEnviar($pdo, $facturaId, $clinica_id, $notaId, intval($_SESSION['id']));
         responder(['status' => $r['ok'] ? 'success' : 'warning', 'estado' => $r['estado'], 'message' => $r['mensaje'], 'cufe' => $r['cufe']]);
+    }
+
+    // --- ENTREGA AL CLIENTE: ZIP con el contenedor electrónico (XML) y el PDF, por correo o descargado ---
+    if ($action === 'correo' || $action === 'paquete') {
+        $origen = $action === 'correo' ? $_POST : $_GET;
+        $stmt = $pdo->prepare("SELECT d.id FROM fe_documentos d WHERE d.factura_id = ? AND d.nota_id <=> ? AND d.clinica_id = ? AND " . sqlEnSedes('d.centro_id') . ' ORDER BY d.id DESC LIMIT 1');
+        $stmt->execute([intval($origen['factura_id'] ?? 0), intval($origen['nota_id'] ?? 0) ?: null, $clinica_id]);
+        $registroId = (int) $stmt->fetchColumn();
+        if (!$registroId) {
+            http_response_code(404);
+            responder(['status' => 'error', 'message' => 'El documento no existe.']);
+        }
+        session_write_close();   // no frenar las otras pestañas mientras se prepara
+        if ($action === 'correo') {
+            $r = feEnviarCorreo($pdo, $registroId, trim((string) ($_POST['para'] ?? '')) ?: null);
+            responder(['status' => $r['ok'] ? 'success' : 'warning', 'message' => $r['mensaje']]);
+        }
+        $registro = feRegistroCompleto($pdo, $registroId);
+        $paquete = fePaquete($pdo, $registro);
+        auditar($pdo, 'factura_electronica', 'descargar_paquete', $registroId, "Descargó el XML y el PDF de {$registro['numero']}");
+        header('Content-Type: application/zip');
+        header('Content-Disposition: attachment; filename="' . $paquete['nombre'] . '"');
+        header('X-Content-Type-Options: nosniff');
+        echo $paquete['zip'];
+        exit();
     }
 
     // --- VER: documento que se envió (o que se enviaría) y la respuesta ---
