@@ -168,6 +168,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         }
 
         $pdo->commit();
+        if ($idUsuario && !empty($_POST['password'])) {
+            conservarSesionPropia(intval($idUsuario), $passHash);
+        }
         $idAud = $idUsuario ?: $idUsuarioCreado;
         $despuesAud = filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, p.tipo_documento, p.documento_identidad, p.telefono, p.direccion, p.cargo FROM usuarios_clinicas u LEFT JOIN perfiles_usuarios p ON p.usuario_id = u.id WHERE u.id = ?', [$idAud]);
         if (!empty($_POST['password'])) { $despuesAud['cambio_de_contrasena'] = 'sí'; }

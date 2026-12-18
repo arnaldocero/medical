@@ -230,6 +230,9 @@ try {
         $stmtUpdateMedico->execute([$tipo_documento, $numero_documento, $licencia_medica, $especialidad_id, $universidad_egreso, $anos_experiencia, $usuario_id]);
 
         $pdo->commit();
+        if (!empty($password)) {
+            conservarSesionPropia($usuario_id, $passHash);
+        }
         auditar($pdo, 'medico', 'editar', $usuario_id, "Editó al médico $nombre", $antesAud, filaAuditoria($pdo, 'SELECT u.nombre, u.usuario, u.email, u.rol_id, u.estado, d.tipo_documento, d.numero_documento, d.licencia_medica, d.especialidad, d.universidad_egreso, d.anos_experiencia, d.estado_medico FROM usuarios_clinicas u LEFT JOIN datos_medicos d ON d.usuario_id = u.id WHERE u.id = ?', [$usuario_id]));
         echo json_encode(["status" => "success", "message" => "Información del médico actualizada exitosamente."]);
         exit();

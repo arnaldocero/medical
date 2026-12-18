@@ -41,6 +41,7 @@ function iniciarSesionUsuario($pdo, array $usuario) {
     $_SESSION['nombre'] = $usuario['nombre'];
     $_SESSION['rol'] = $usuario['rol_id'];
     $_SESSION['clinica'] = $usuario['clinica_id'];
+    $_SESSION['huella_clave'] = huellaClave($usuario['password']);
     unset($_SESSION['medico_asistido']);
     if (!empty($usuario['medico_asistido_id'])) {
         $_SESSION['medico_asistido'] = intval($usuario['medico_asistido_id']);
@@ -58,12 +59,21 @@ function iniciarSesionUsuario($pdo, array $usuario) {
 }
 
 /**
+ * Lo que se guarda en la base por cada "Recordarme". Incluye la contraseña: al cambiarla, desde donde sea, deja de servir.
+ */
+function hashRecordarme($token, $hashClave) {
+    return hash('sha256', $token . '|' . $hashClave);
+}
+
+/**
  * Genera un token nuevo, guarda su hash en BD y lo envía en la cookie "Recordarme".
  */
 function crearTokenRecordarme($pdo, $usuarioId) {
     $token = bin2hex(random_bytes(32));
+    $stmt = $pdo->prepare('SELECT password FROM usuarios_clinicas WHERE id = ?');
+    $stmt->execute([$usuarioId]);
     $pdo->prepare("UPDATE usuarios_clinicas SET remember_token = ? WHERE id = ?")
-        ->execute([hash('sha256', $token), $usuarioId]);
+        ->execute([hashRecordarme($token, $stmt->fetchColumn()), $usuarioId]);
 
     escribirCookieRecordarme($usuarioId . ':' . $token, time() + REMEMBER_DIAS * 24 * 60 * 60);
 }
@@ -108,8 +118,8 @@ function restaurarSesionDesdeCookie($pdo) {
     $stmt->execute([$usuarioId]);
     $usuario = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if (!$usuario || empty($usuario['remember_token'])
-        || !hash_equals($usuario['remember_token'], hash('sha256', $token))) {
+    if (!$usuario || esRolPaciente($usuario['rol_id']) || empty($usuario['remember_token'])
+        || !hash_equals($usuario['remember_token'], hashRecordarme($token, $usuario['password']))) {
         borrarTokenRecordarme($pdo);
         return false;
     }

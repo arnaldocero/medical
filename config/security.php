@@ -17,6 +17,10 @@ require_once __DIR__ . '/roles.php';
 // Auditoría de cambios (función auditar())
 require_once __DIR__ . '/auditoria.php';
 
+// La base se conecta ANTES de revisar cualquier permiso: ahí se ponen al día el rol, los permisos y la contraseña
+// de la sesión (config/sesion_activa.php). Sin esto, la primera petición usaría los permisos anteriores.
+require_once __DIR__ . '/db.php';
+
 /**
  * Mensaje seguro para mostrar al usuario cuando ocurre una excepción.
  *  - Avisos de negocio lanzados por el propio código (new Exception("...")): se muestran tal cual.
