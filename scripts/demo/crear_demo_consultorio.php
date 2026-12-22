@@ -259,8 +259,10 @@ foreach ([[0, 5, '09:00', ['890201', '895100'], 'PALPITACIONES OCASIONALES', 'R0
                   ['periodontal', 'calculo', 'SI', 'SECTOR ANTEROINFERIOR'], ['periodontal', 'sangrado', 'SI', null], ['periodontal', 'movilidad', 'NO', null]] as [$grupo, $item, $presente, $detalle]) {
             insertar($pdo, 'historias_antecedentes', ['historia_clinica_id' => $h, 'paciente_id' => $paciente[$k]['id'], 'grupo' => $grupo, 'item' => $item, 'presente' => $presente, 'detalle' => $detalle]);
         }
-        foreach ([[0, 'denticion', 'permanente'], [36, 'oclusal', 'caries'], [36, 'distal', 'caries'], [46, 'oclusal', 'obturado'], [18, 'diente', 'ausente'],
-            [16, 'diente', 'endodoncia'], [16, 'oclusal', 'obturado'], [27, 'diente', 'corona'], [38, 'diente', 'extraccion_indicada'], [25, 'oclusal', 'caries_nc'], [14, 'oclusal', 'sellante']] as [$diente, $cara, $estado]) {
+        foreach ([[0, 'denticion', 'permanente'], [36, 'oclusal', 'icdas_5'], [36, 'distal', 'caries'], [46, 'oclusal', 'amalgama'], [18, 'diente', 'ausente'],
+            [16, 'diente', 'corona'], [26, 'oclusal', 'resina'], [26, 'mesial', 'resina_desadaptada'], [13, 'vestibular', 'lesion_cervical'], [11, 'mesial', 'diastema'], [21, 'mesial', 'diastema'],
+            [47, 'diente', 'restos_radiculares'], [35, 'oclusal', 'icdas_2'], [24, 'distal', 'migracion'],
+            [16, 'diente', 'endodoncia'], [16, 'oclusal', 'amalgama'], [27, 'diente', 'corona'], [38, 'diente', 'exodoncia_quirurgica'], [25, 'oclusal', 'caries_nc'], [14, 'oclusal', 'sellante']] as [$diente, $cara, $estado]) {
             insertar($pdo, 'historias_odontogramas', ['historia_clinica_id' => $h, 'numero_diente' => $diente, 'cara_diente' => $cara, 'estado_diente' => $estado, 'observaciones' => null]);
         }
     }

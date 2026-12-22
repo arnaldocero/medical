@@ -326,8 +326,10 @@ foreach ($atenciones as $k => [$p, $med, $cons, $cups, $atras, $hora, $motivo, $
     $historias[$k] = ['cita' => $c, 'historia' => $h, 'paciente' => $p, 'cups' => $cups, 'fecha' => $fecha];
 }
 // Odontograma de la atención odontológica
-foreach ([[0, 'denticion', 'permanente'], [36, 'oclusal', 'caries'], [36, 'distal', 'caries'], [46, 'oclusal', 'obturado'], [18, 'diente', 'ausente'],
-            [16, 'diente', 'endodoncia'], [16, 'oclusal', 'obturado'], [27, 'diente', 'corona'], [38, 'diente', 'extraccion_indicada'], [25, 'oclusal', 'caries_nc'], [14, 'oclusal', 'sellante']] as [$diente, $cara, $estado]) {
+foreach ([[0, 'denticion', 'permanente'], [36, 'oclusal', 'icdas_5'], [36, 'distal', 'caries'], [46, 'oclusal', 'amalgama'], [18, 'diente', 'ausente'],
+            [16, 'diente', 'corona'], [26, 'oclusal', 'resina'], [26, 'mesial', 'resina_desadaptada'], [13, 'vestibular', 'lesion_cervical'], [11, 'mesial', 'diastema'], [21, 'mesial', 'diastema'],
+            [47, 'diente', 'restos_radiculares'], [35, 'oclusal', 'icdas_2'], [24, 'distal', 'migracion'],
+            [16, 'diente', 'endodoncia'], [16, 'oclusal', 'amalgama'], [27, 'diente', 'corona'], [38, 'diente', 'exodoncia_quirurgica'], [25, 'oclusal', 'caries_nc'], [14, 'oclusal', 'sellante']] as [$diente, $cara, $estado]) {
     insertar($pdo, 'historias_odontogramas', ['historia_clinica_id' => $historias[4]['historia'], 'numero_diente' => $diente, 'cara_diente' => $cara, 'estado_diente' => $estado, 'observaciones' => null]);
 }
 // Fórmulas: una despachada (paciente 1) y una pendiente para mostrar el despacho (paciente 2)
