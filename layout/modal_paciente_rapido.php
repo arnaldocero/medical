@@ -68,7 +68,7 @@ $npEps = epsActivasClinica($pdo, (int) $_SESSION['clinica']);
                                 <option value=""><?= $npModo === 'eps' ? 'Seleccione la EPS...' : 'Sin EPS (particular)' ?></option>
                                 <?php foreach ($npEps as $id => $nombreEps): ?><option value="<?= (int) $id ?>"><?= htmlspecialchars($nombreEps) ?></option><?php endforeach; ?>
                             </select>
-                            <?php if (!$npEps): ?><small class="text-muted">No hay EPS creadas: se registran en Área Financiera → EPS.</small><?php endif; ?>
+                            <?php if (!$npEps): ?><small class="text-muted">No hay EPS creadas: el administrador las registra en Área Financiera → Gestión EPS.</small><?php endif; ?>
                         </div>
                         <div class="form-group col-md-6" id="npBloqueRegimen" <?= $npModo === 'eps' ? '' : 'hidden' ?>>
                             <label for="npRegimen">Régimen (tipo de usuario) *</label>

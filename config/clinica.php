@@ -35,7 +35,9 @@ function cargarConfiguracionClinica(PDO $pdo, $clinicaId): array
     $c = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
     $modo = isset(CLINICA_MODOS_FACTURACION[$c['modo_facturacion'] ?? '']) ? $c['modo_facturacion'] : 'mixto';
     $inactivos = array_values(array_intersect(array_map('trim', explode(',', (string) ($c['modulos_inactivos'] ?? ''))), array_keys(CLINICA_MODULOS)));
-    // El modo de facturación apaga el módulo que no corresponde
+    // El modo de facturación apaga el módulo que no corresponde. En solo particular queda la lista de EPS
+    // (Gestión EPS): el paciente puede estar afiliado aunque se le cobre como particular.
+    $listaEps = $modo === 'particular' && !in_array('eps', $inactivos, true);
     if ($modo === 'particular') {
         $inactivos[] = 'eps';
     } elseif ($modo === 'eps') {
@@ -47,6 +49,7 @@ function cargarConfiguracionClinica(PDO $pdo, $clinicaId): array
         'habilitada'=> clinicaHabilitada($c),
         'modo'      => $modo,
         'inactivos' => array_values(array_unique($inactivos)),
+        'lista_eps' => $listaEps,
         'leida'     => time(),
     ];
     if (session_status() === PHP_SESSION_ACTIVE) {
@@ -94,6 +97,9 @@ function moduloActivo(string $modulo): bool
 /** El permiso pertenece a un módulo apagado para la clínica de la sesión. */
 function permisoBloqueadoPorClinica(string $permiso): bool
 {
+    if ($permiso === 'financiero.eps' && !empty(configuracionClinica()['lista_eps'])) {
+        return false;
+    }
     foreach (configuracionClinica()['inactivos'] ?? [] as $modulo) {
         if (in_array($permiso, CLINICA_MODULOS[$modulo]['permisos'] ?? [], true)) {
             return true;
