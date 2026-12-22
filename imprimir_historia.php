@@ -227,7 +227,7 @@ $titulo = 'Historia Clínica - ' . $historias[0]['paciente_nombre'];
         <tr><td style="text-align:center"><?= odontogramaSvg($estOd) ?></td></tr>
     </table>
     <?= indicesOdontogramaHtml(indicesOdontograma($estOd)) ?>
-    <table><tr><td><span class="lbl">Convenciones:</span> <?= leyendaOdontogramaHtml() ?></td></tr></table>
+    <table><tr><td><span class="lbl">Convenciones:</span> <?= leyendaOdontogramaHtml($estOd) ?></td></tr></table>
     <?php endif; ?>
 
     <?php if ($vision): ?>

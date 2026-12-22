@@ -3,32 +3,85 @@
  * Odontograma: catálogo de convenciones, dibujo de los dientes (SVG) e índices COP / ceo.
  *
  * Convención de color (la de uso académico en Colombia; la norma de historia clínica, Res. 1995 de 1999,
- * no fija colores): ROJO = lesión o tratamiento por hacer, AZUL = tratamiento realizado / en buen estado.
+ * no fija colores): ROJO = lesión o tratamiento por hacer, AZUL = lo que el diente ya tiene.
  *
- * Se guarda en historias_odontogramas una fila por hallazgo: cara_diente es la cara (vestibular, palatina,
- * lingual, mesial, distal, oclusal) o "diente" para los símbolos del diente completo. La dentición mostrada
- * se guarda como numero_diente = 0, cara_diente = 'denticion'. Cada atención guarda el odontograma completo.
+ * Tres clases de marca:
+ *  - 'cara':   pinta una de las 5 caras (caries, amalgama, resina, sellante, ICDAS...).
+ *  - 'borde':  símbolo pegado a un lado del diente; solo en las caras de 'caras' (migración y diastema en
+ *              mesial o distal; lesión y obturación cervical en vestibular, palatina o lingual).
+ *  - 'diente': símbolo del diente completo (corona, endodoncia, extraído...). Un diente puede tener varios;
+ *              los 'exclusivo' (el diente no está) quitan todo lo demás.
+ *
+ * Se guarda en historias_odontogramas una fila por hallazgo: cara_diente es la cara o "diente" para los
+ * símbolos del diente completo. La dentición mostrada se guarda como numero_diente = 0, cara_diente = 'denticion'.
+ * Cada atención guarda el odontograma completo. Los códigos nunca se renombran: hay historias guardadas con ellos.
  */
 
+const OD_AZUL = '#0d6efd';
+const OD_ROJO = '#dc3545';
+const OD_VERDE = '#198754';
+const OD_GRIS = '#6c757d';
+const OD_LATERALES = ['mesial', 'distal'];
+const OD_CERVICALES = ['vestibular', 'palatina', 'lingual'];
+
 const ODONTOGRAMA_ESTADOS = [
-    // Hallazgos de una cara (se pinta la cara)
-    'caries'                => ['nombre' => 'Caries cavitacional',               'tipo' => 'cara',   'relleno' => '#dc3545', 'borde' => null,      'clase' => 'C'],
-    'caries_nc'             => ['nombre' => 'Caries no cavitacional (mancha blanca)', 'tipo' => 'cara', 'relleno' => '#f5a5ad', 'borde' => null,  'clase' => 'Cnc'],
-    'obturado'              => ['nombre' => 'Obturado / restaurado',             'tipo' => 'cara',   'relleno' => '#0d6efd', 'borde' => null,      'clase' => 'O'],
-    'obturacion_defectuosa' => ['nombre' => 'Restauración defectuosa',           'tipo' => 'cara',   'relleno' => '#0d6efd', 'borde' => '#dc3545', 'clase' => 'C'],
-    'sellante'              => ['nombre' => 'Sellante presente',                 'tipo' => 'cara',   'relleno' => '#9ec5fe', 'borde' => null,      'clase' => null],
-    'sellante_indicado'     => ['nombre' => 'Sellante indicado',                 'tipo' => 'cara',   'relleno' => '#ffffff', 'borde' => '#dc3545', 'clase' => null],
-    // Hallazgos del diente completo (se dibuja un símbolo)
-    'ausente'               => ['nombre' => 'Ausente / perdido',                 'tipo' => 'diente', 'simbolo' => 'linea',     'color' => '#0d6efd', 'clase' => 'P'],
-    'extraccion_indicada'   => ['nombre' => 'Extracción indicada',               'tipo' => 'diente', 'simbolo' => 'x',         'color' => '#dc3545', 'clase' => 'P'],
-    'ausente_ortodoncia'    => ['nombre' => 'Extraído por ortodoncia',           'tipo' => 'diente', 'simbolo' => 'doble',     'color' => '#198754', 'clase' => 'Ort'],
-    'corona'                => ['nombre' => 'Corona',                            'tipo' => 'diente', 'simbolo' => 'circulo',   'color' => '#0d6efd', 'clase' => 'O'],
-    'corona_indicada'       => ['nombre' => 'Corona indicada',                   'tipo' => 'diente', 'simbolo' => 'circulo',   'color' => '#dc3545', 'clase' => null],
-    'endodoncia'            => ['nombre' => 'Endodoncia realizada',              'tipo' => 'diente', 'simbolo' => 'triangulo', 'color' => '#0d6efd', 'clase' => 'O'],
-    'endodoncia_indicada'   => ['nombre' => 'Endodoncia indicada',               'tipo' => 'diente', 'simbolo' => 'triangulo', 'color' => '#dc3545', 'clase' => null],
-    'protesis'              => ['nombre' => 'Póntico (prótesis fija)',           'tipo' => 'diente', 'simbolo' => 'puente',    'color' => '#0d6efd', 'clase' => 'P'],
-    'sin_erupcionar'        => ['nombre' => 'Sin erupcionar',                    'tipo' => 'diente', 'simbolo' => 'texto',     'color' => '#6c757d', 'clase' => 'X', 'texto' => 'SE'],
-    'exfoliado'             => ['nombre' => 'Exfoliado (temporal)',              'tipo' => 'diente', 'simbolo' => 'linea',     'color' => '#6c757d', 'clase' => 'X'],
+    // ---------- Por cara: lo que hay que tratar ----------
+    'caries'                => ['nombre' => 'Caries cavitacional',                    'tipo' => 'cara', 'grupo' => 'tratar', 'relleno' => OD_ROJO,   'borde' => null, 'clase' => 'C'],
+    'caries_nc'             => ['nombre' => 'Caries no cavitacional (mancha blanca)', 'tipo' => 'cara', 'grupo' => 'tratar', 'relleno' => '#f5a5ad', 'borde' => null, 'clase' => 'Cnc'],
+    'icdas_1'               => ['nombre' => 'ICDAS 1 · cambio visible en seco',       'tipo' => 'cara', 'grupo' => 'icdas',  'relleno' => '#fbe0e3', 'borde' => OD_ROJO, 'clase' => 'Cnc'],
+    'icdas_2'               => ['nombre' => 'ICDAS 2 · cambio visible en húmedo',     'tipo' => 'cara', 'grupo' => 'icdas',  'relleno' => '#f5b3ba', 'borde' => OD_ROJO, 'clase' => 'Cnc'],
+    'icdas_3'               => ['nombre' => 'ICDAS 3 · microcavidad en esmalte',      'tipo' => 'cara', 'grupo' => 'icdas',  'relleno' => '#ec7884', 'borde' => OD_ROJO, 'clase' => 'C'],
+    'icdas_4'               => ['nombre' => 'ICDAS 4 · sombra oscura de dentina',     'tipo' => 'cara', 'grupo' => 'icdas',  'relleno' => '#e04454', 'borde' => OD_ROJO, 'clase' => 'C'],
+    'icdas_5'               => ['nombre' => 'ICDAS 5 · cavidad con dentina visible',  'tipo' => 'cara', 'grupo' => 'icdas',  'relleno' => '#b81c2c', 'borde' => OD_ROJO, 'clase' => 'C'],
+    'icdas_6'               => ['nombre' => 'ICDAS 6 · cavidad extensa',              'tipo' => 'cara', 'grupo' => 'icdas',  'relleno' => '#7a0d18', 'borde' => OD_ROJO, 'clase' => 'C'],
+    'fractura'              => ['nombre' => 'Fractura',                               'tipo' => 'cara', 'grupo' => 'tratar', 'relleno' => 'url(#od-p-fractura)', 'borde' => OD_ROJO, 'clase' => null],
+    'obturacion_temporal'   => ['nombre' => 'Obturación temporal',                    'tipo' => 'cara', 'grupo' => 'tratar', 'relleno' => 'url(#od-p-temporal)', 'borde' => OD_ROJO, 'clase' => 'C'],
+    'amalgama_desadaptada'  => ['nombre' => 'Amalgama desadaptada',                   'tipo' => 'cara', 'grupo' => 'tratar', 'relleno' => OD_AZUL,   'borde' => OD_ROJO, 'clase' => 'O'],
+    'resina_desadaptada'    => ['nombre' => 'Resina desadaptada',                     'tipo' => 'cara', 'grupo' => 'tratar', 'relleno' => OD_VERDE,  'borde' => OD_ROJO, 'clase' => 'O'],
+    'sellante_indicado'     => ['nombre' => 'Sellante indicado',                      'tipo' => 'cara', 'grupo' => 'tratar', 'relleno' => '#ffffff', 'borde' => OD_ROJO, 'clase' => null],
+    // ---------- Por cara: lo que ya tiene ----------
+    'amalgama'              => ['nombre' => 'Amalgama',                               'tipo' => 'cara', 'grupo' => 'tiene',  'relleno' => OD_AZUL,   'borde' => null, 'clase' => 'O'],
+    'resina'                => ['nombre' => 'Resina',                                 'tipo' => 'cara', 'grupo' => 'tiene',  'relleno' => OD_VERDE,  'borde' => null, 'clase' => 'O'],
+    'sellante'              => ['nombre' => 'Sellante presente',                      'tipo' => 'cara', 'grupo' => 'tiene',  'relleno' => '#9ec5fe', 'borde' => null, 'clase' => null],
+    // De versiones anteriores: se siguen mostrando en las historias, pero ya no se ofrecen
+    'obturado'              => ['nombre' => 'Obturado (sin indicar material)',        'tipo' => 'cara', 'grupo' => 'tiene',  'relleno' => OD_AZUL,   'borde' => null, 'clase' => 'O', 'paleta' => false],
+    'obturacion_defectuosa' => ['nombre' => 'Restauración defectuosa',                'tipo' => 'cara', 'grupo' => 'tratar', 'relleno' => OD_AZUL,   'borde' => OD_ROJO, 'clase' => 'C', 'paleta' => false],
+
+    // ---------- Junto a un lado del diente ----------
+    'diastema'              => ['nombre' => 'Diastema',            'tipo' => 'borde', 'grupo' => 'tratar', 'caras' => OD_LATERALES,  'simbolo' => 'parentesis', 'color' => OD_ROJO, 'clase' => null],
+    'lesion_cervical'       => ['nombre' => 'Lesión cervical (abrasión o erosión)', 'tipo' => 'borde', 'grupo' => 'tratar', 'caras' => OD_CERVICALES, 'simbolo' => 'arco', 'color' => OD_ROJO, 'clase' => null],
+    'migracion'             => ['nombre' => 'Migración',           'tipo' => 'borde', 'grupo' => 'tiene',  'caras' => OD_LATERALES,  'simbolo' => 'flecha',     'color' => OD_AZUL, 'clase' => null],
+    'supernumerario'        => ['nombre' => 'Supernumerario',      'tipo' => 'borde', 'grupo' => 'tiene',  'caras' => OD_LATERALES,  'simbolo' => 'letra',      'color' => OD_AZUL, 'clase' => null, 'texto' => 'S'],
+    'obturacion_cervical'   => ['nombre' => 'Obturación cervical', 'tipo' => 'borde', 'grupo' => 'tiene',  'caras' => OD_CERVICALES, 'simbolo' => 'arco',       'color' => OD_AZUL, 'clase' => 'O'],
+
+    // ---------- Diente completo: lo que hay que tratar ----------
+    'extraccion_indicada'   => ['nombre' => 'Exodoncia simple indicada',     'tipo' => 'diente', 'grupo' => 'tratar', 'simbolo' => 'x',         'color' => OD_ROJO, 'clase' => 'P'],
+    'exodoncia_quirurgica'  => ['nombre' => 'Exodoncia quirúrgica indicada', 'tipo' => 'diente', 'grupo' => 'tratar', 'simbolo' => 'xq',        'color' => OD_ROJO, 'clase' => 'P'],
+    'restos_radiculares'    => ['nombre' => 'Resto radicular',               'tipo' => 'diente', 'grupo' => 'tratar', 'simbolo' => 'texto',     'color' => OD_ROJO, 'clase' => 'C', 'texto' => 'RR'],
+    'rr_endodoncia'         => ['nombre' => 'Resto radicular con endodoncia', 'tipo' => 'diente', 'grupo' => 'tratar', 'simbolo' => 'texto',    'color' => OD_ROJO, 'clase' => 'C', 'texto' => 'RRE'],
+    'endodoncia_indicada'   => ['nombre' => 'Endodoncia indicada',           'tipo' => 'diente', 'grupo' => 'tratar', 'simbolo' => 'triangulo', 'color' => OD_ROJO, 'clase' => null],
+    'corona_indicada'       => ['nombre' => 'Corona indicada',               'tipo' => 'diente', 'grupo' => 'tratar', 'simbolo' => 'circulo',   'color' => OD_ROJO, 'clase' => null],
+    'incrustacion_indicada' => ['nombre' => 'Incrustación indicada',         'tipo' => 'diente', 'grupo' => 'tratar', 'simbolo' => 'texto',     'color' => OD_ROJO, 'clase' => null, 'texto' => 'INC'],
+    'pontico_indicado'      => ['nombre' => 'Póntico indicado',              'tipo' => 'diente', 'grupo' => 'tratar', 'simbolo' => 'puente',    'color' => OD_ROJO, 'clase' => 'P', 'exclusivo' => true],
+    // ---------- Diente completo: lo que ya tiene ----------
+    'diente_sano'           => ['nombre' => 'Diente sano',                   'tipo' => 'diente', 'grupo' => 'tiene', 'simbolo' => 'chulo',     'color' => OD_VERDE, 'clase' => null],
+    'corona'                => ['nombre' => 'Corona',                        'tipo' => 'diente', 'grupo' => 'tiene', 'simbolo' => 'circulo',   'color' => OD_AZUL, 'clase' => 'O'],
+    'endodoncia'            => ['nombre' => 'Endodoncia realizada',          'tipo' => 'diente', 'grupo' => 'tiene', 'simbolo' => 'triangulo', 'color' => OD_AZUL, 'clase' => 'O'],
+    'incrustacion'          => ['nombre' => 'Incrustación',                  'tipo' => 'diente', 'grupo' => 'tiene', 'simbolo' => 'texto',     'color' => OD_AZUL, 'clase' => 'O', 'texto' => 'INC'],
+    'extrusion'             => ['nombre' => 'Extrusión / intrusión',         'tipo' => 'diente', 'grupo' => 'tiene', 'simbolo' => 'vertical',  'color' => OD_AZUL, 'clase' => null],
+    'giroversion'           => ['nombre' => 'Giroversión',                   'tipo' => 'diente', 'grupo' => 'tiene', 'simbolo' => 'giro',      'color' => OD_AZUL, 'clase' => null],
+    'protesis'              => ['nombre' => 'Póntico (prótesis fija)',       'tipo' => 'diente', 'grupo' => 'tiene', 'simbolo' => 'puente',    'color' => OD_AZUL, 'clase' => 'P', 'exclusivo' => true],
+    'ausente'               => ['nombre' => 'Extraído / perdido',            'tipo' => 'diente', 'grupo' => 'tiene', 'simbolo' => 'linea',     'color' => OD_AZUL, 'clase' => 'P', 'exclusivo' => true],
+    'ausente_ortodoncia'    => ['nombre' => 'Extraído por ortodoncia',       'tipo' => 'diente', 'grupo' => 'tiene', 'simbolo' => 'doble',     'color' => OD_VERDE, 'clase' => 'Ort', 'exclusivo' => true],
+    'sin_erupcionar'        => ['nombre' => 'Sin erupcionar',                'tipo' => 'diente', 'grupo' => 'tiene', 'simbolo' => 'texto',     'color' => OD_GRIS, 'clase' => 'X', 'texto' => 'SE', 'exclusivo' => true],
+    'exfoliado'             => ['nombre' => 'Exfoliado (temporal)',          'tipo' => 'diente', 'grupo' => 'tiene', 'simbolo' => 'linea',     'color' => OD_GRIS, 'clase' => 'X', 'exclusivo' => true],
+];
+
+/** Grupos de la paleta, en el orden en que se muestran. */
+const ODONTOGRAMA_GRUPOS = [
+    'tratar' => ['Por tratar', 'text-danger'],
+    'icdas'  => ['Caries según ICDAS', 'text-danger'],
+    'tiene'  => ['Lo que ya tiene', 'text-primary'],
 ];
 
 /** Filas del odontograma en el orden en que se dibujan (vista del profesional: derecha del paciente a la izquierda). */
@@ -76,15 +129,26 @@ function denticionPorEdad(?int $edad): string
     return $edad < 6 ? 'temporal' : ($edad <= 12 ? 'mixta' : 'permanente');
 }
 
+/** Caras donde se puede poner una marca ('diente' = cualquier parte del diente). */
+function carasPermitidasOdontograma(string $codigo): array
+{
+    $e = ODONTOGRAMA_ESTADOS[$codigo];
+    return $e['caras'] ?? ($e['tipo'] === 'diente' ? ['diente'] : ODONTOGRAMA_CARAS);
+}
+
 /**
  * Convierte filas de historias_odontogramas (o registros {diente, cara, estado}) al estado del odontograma:
- * ['denticion' => ..., 'caras' => [diente => [cara => estado]], 'dientes' => [diente => estado]].
- * Acepta los registros de versiones anteriores (ausente marcado por cara, cara "O", nombres en mayúscula).
+ * ['denticion' => ..., 'caras' => [diente => [cara => estado]], 'bordes' => [diente => [cara => estado]],
+ *  'dientes' => [diente => [estado, ...]]]. Acepta los registros de versiones anteriores.
+ * Si un diente tiene una marca exclusiva (no está en la boca), se descarta todo lo demás de ese diente.
  */
 function estadoOdontograma(array $filas, string $denticionDefecto = 'permanente'): array
 {
-    $r = ['denticion' => $denticionDefecto, 'caras' => [], 'dientes' => []];
+    $r = ['denticion' => $denticionDefecto, 'caras' => [], 'bordes' => [], 'dientes' => []];
     foreach ($filas as $f) {
+        if (!is_array($f)) {
+            continue;
+        }
         $diente = (int) ($f['numero_diente'] ?? $f['diente'] ?? 0);
         $cara = strtolower(trim((string) ($f['cara_diente'] ?? $f['cara'] ?? '')));
         $estadoTxt = trim((string) ($f['estado_diente'] ?? $f['estado'] ?? ''));
@@ -99,13 +163,44 @@ function estadoOdontograma(array $filas, string $denticionDefecto = 'permanente'
             continue;
         }
         $cara = ['o' => 'oclusal', 'v' => 'vestibular', 'p' => 'palatina', 'l' => 'lingual', 'm' => 'mesial', 'd' => 'distal'][$cara] ?? $cara;
-        if (ODONTOGRAMA_ESTADOS[$estado]['tipo'] === 'diente') {
-            $r['dientes'][$diente] = $estado;
-        } elseif (in_array($cara, ODONTOGRAMA_CARAS, true)) {
-            $r['caras'][$diente][$cara] = $estado;
+        $tipo = ODONTOGRAMA_ESTADOS[$estado]['tipo'];
+        if ($tipo === 'diente') {
+            if (!in_array($estado, $r['dientes'][$diente] ?? [], true)) {
+                $r['dientes'][$diente][] = $estado;
+            }
+        } elseif (in_array($cara, carasPermitidasOdontograma($estado), true)) {
+            $r[$tipo === 'borde' ? 'bordes' : 'caras'][$diente][$cara] = $estado;
+        }
+    }
+    foreach ($r['dientes'] as $d => $lista) {
+        foreach ($lista as $e) {
+            if (!empty(ODONTOGRAMA_ESTADOS[$e]['exclusivo'])) {
+                $r['dientes'][$d] = [$e];
+                unset($r['caras'][$d], $r['bordes'][$d]);
+                break;
+            }
         }
     }
     return $r;
+}
+
+/** Registros {diente, cara, estado} de un estado (lo que recibe la pantalla y lo que se guarda). */
+function registrosOdontograma(array $estado): array
+{
+    $filas = [['diente' => 0, 'cara' => 'denticion', 'estado' => $estado['denticion']]];
+    foreach ($estado['dientes'] as $d => $lista) {
+        foreach ($lista as $e) {
+            $filas[] = ['diente' => $d, 'cara' => 'diente', 'estado' => $e];
+        }
+    }
+    foreach (['caras', 'bordes'] as $grupo) {
+        foreach ($estado[$grupo] as $d => $caras) {
+            foreach ($caras as $c => $e) {
+                $filas[] = ['diente' => $d, 'cara' => $c, 'estado' => $e];
+            }
+        }
+    }
+    return $filas;
 }
 
 /** Filas a guardar a partir del JSON enviado por la pantalla (solo diente, cara y estado válidos). */
@@ -122,19 +217,10 @@ function filasOdontogramaDesdeJson(string $json): array
             $tieneDenticion = true;
         }
     }
-    $filas = [];
-    if ($tieneDenticion || $estado['caras'] || $estado['dientes']) {
-        $filas[] = [0, 'denticion', $estado['denticion']];
+    if (!$tieneDenticion && !$estado['caras'] && !$estado['bordes'] && !$estado['dientes']) {
+        return [];
     }
-    foreach ($estado['dientes'] as $diente => $e) {
-        $filas[] = [$diente, 'diente', $e];
-    }
-    foreach ($estado['caras'] as $diente => $caras) {
-        foreach ($caras as $cara => $e) {
-            $filas[] = [$diente, $cara, $e];
-        }
-    }
-    return $filas;
+    return array_map(fn($f) => [$f['diente'], $f['cara'], $f['estado']], registrosOdontograma($estado));
 }
 
 /** Filas que se muestran según la dentición. */
@@ -149,9 +235,10 @@ function filasVisibles(string $denticion): array
 
 /**
  * Índices COP (permanentes) y ceo (temporales) sobre los dientes de la dentición registrada.
- * C = caries cavitacional o restauración defectuosa; Cnc = caries no cavitacional; O = obturado, corona
- * o endodoncia; P (o "e") = ausente, extracción indicada o póntico. No cuentan los extraídos por ortodoncia,
- * los sin erupcionar ni los exfoliados. COP = C + O + P; COP modificado suma las lesiones no cavitacionales.
+ * C = caries cavitacional (ICDAS 3 a 6), restauración defectuosa, obturación temporal o resto radicular;
+ * Cnc = caries no cavitacional (ICDAS 1 y 2); O = obturado (amalgama, resina, incrustación, corona, endodoncia);
+ * P (o "e") = perdido, exodoncia indicada o póntico. No cuentan los extraídos por ortodoncia, los sin erupcionar
+ * ni los exfoliados. Cada diente cuenta una vez, con la clase más grave. COP modificado suma los no cavitacionales.
  */
 function indicesOdontograma(array $estado): array
 {
@@ -160,13 +247,8 @@ function indicesOdontograma(array $estado): array
     $orden = ['Ort', 'X', 'P', 'C', 'Cnc', 'O'];
     foreach (filasVisibles($estado['denticion']) as $nombreFila) {
         foreach (ODONTOGRAMA_FILAS[$nombreFila] as $d) {
-            $clases = [];
-            if (isset($estado['dientes'][$d])) {
-                $clases[] = ODONTOGRAMA_ESTADOS[$estado['dientes'][$d]]['clase'];
-            }
-            foreach ($estado['caras'][$d] ?? [] as $e) {
-                $clases[] = ODONTOGRAMA_ESTADOS[$e]['clase'];
-            }
+            $marcas = array_merge($estado['dientes'][$d] ?? [], array_values($estado['caras'][$d] ?? []), array_values($estado['bordes'][$d] ?? []));
+            $clases = array_map(fn($e) => ODONTOGRAMA_ESTADOS[$e]['clase'], $marcas);
             $clase = 'sanos';
             foreach ($orden as $c) {
                 if (in_array($c, $clases, true)) {
@@ -187,62 +269,114 @@ function indicesOdontograma(array $estado): array
     return $res;
 }
 
+/** Tramas de las caras (fractura, obturación temporal). $sufijo evita ids repetidos entre dibujos de la misma página. */
+function defsOdontogramaSvg(string $sufijo = ''): string
+{
+    return '<defs>'
+        . '<pattern id="od-p-temporal' . $sufijo . '" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+        . '<rect width="5" height="5" fill="#ffffff"/><line x1="1" y1="0" x2="1" y2="5" stroke="' . OD_ROJO . '" stroke-width="2"/></pattern>'
+        . '<pattern id="od-p-fractura' . $sufijo . '" width="6" height="5" patternUnits="userSpaceOnUse">'
+        . '<rect width="6" height="5" fill="#ffffff"/><path d="M0 4 L1.5 1 L3 4 L4.5 1 L6 4" fill="none" stroke="' . OD_ROJO . '" stroke-width="1.2"/></pattern>'
+        . '</defs>';
+}
+
 /** Símbolo del diente completo, dibujado sobre el diente de 40x40. */
-function simboloDienteSvg(string $estado, bool $oculto = false): string
+function simboloDienteSvg(string $estado): string
 {
     $e = ODONTOGRAMA_ESTADOS[$estado];
     $c = $e['color'];
-    $estilo = $oculto ? ' style="display:none"' : '';
-    $g = '<g class="od-simbolo" data-estado="' . $estado . '"' . $estilo . ' fill="none" stroke="' . $c . '" stroke-width="3" stroke-linecap="round" pointer-events="none">';
+    $g = '<g class="od-simbolo" data-estado="' . $estado . '" fill="none" stroke="' . $c . '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" pointer-events="none">';
+    $texto = fn($t, $tam, $y) => '<text x="20" y="' . $y . '" text-anchor="middle" font-size="' . $tam . '" font-weight="bold" fill="' . $c . '" stroke="#ffffff" stroke-width="0.6" paint-order="stroke">' . $t . '</text>';
     switch ($e['simbolo']) {
         case 'linea':     $g .= '<line x1="20" y1="-4" x2="20" y2="44"/>'; break;
         case 'doble':     $g .= '<line x1="16" y1="-4" x2="16" y2="44"/><line x1="24" y1="-4" x2="24" y2="44"/>'; break;
         case 'x':         $g .= '<line x1="1" y1="1" x2="39" y2="39"/><line x1="39" y1="1" x2="1" y2="39"/>'; break;
+        case 'xq':        $g .= '<line x1="1" y1="1" x2="39" y2="39"/><line x1="39" y1="1" x2="1" y2="39"/>' . str_replace('stroke-width="0.6"', 'stroke-width="2"', $texto('Qx', 11, 24)); break;
         case 'circulo':   $g .= '<circle cx="20" cy="20" r="22"/>'; break;
         case 'triangulo': $g .= '<polygon points="20,7 31,29 9,29"/>'; break;
         case 'puente':    $g .= '<line x1="-4" y1="20" x2="44" y2="20"/>'; break;
-        case 'texto':     $g .= '<text x="20" y="27" text-anchor="middle" font-size="18" font-weight="bold" fill="' . $c . '" stroke="none">' . $e['texto'] . '</text>'; break;
+        case 'chulo':     $g .= '<polyline points="9,21 17,29 32,11"/>'; break;
+        case 'vertical':  $g .= '<line x1="20" y1="-3" x2="20" y2="43" stroke-width="2.2"/><polyline points="15,3 20,-3 25,3" stroke-width="2.2"/><polyline points="15,37 20,43 25,37" stroke-width="2.2"/>'; break;
+        case 'giro':      $g .= '<path d="M 8 9 A 16 13 0 1 1 6 26" stroke-width="2.2"/><polyline points="2,21 6,27 12,23" stroke-width="2.2"/>'; break;
+        case 'texto':     $g .= $texto($e['texto'], strlen($e['texto']) > 2 ? 12 : 17, strlen($e['texto']) > 2 ? 25 : 26); break;
+    }
+    return $g . '</g>';
+}
+
+/** Símbolo pegado a un lado del diente ('arriba', 'abajo', 'izq', 'der'). */
+function simboloBordeSvg(string $estado, string $lado): string
+{
+    $e = ODONTOGRAMA_ESTADOS[$estado];
+    $c = $e['color'];
+    $g = '<g class="od-simbolo" data-estado="' . $estado . '" fill="none" stroke="' . $c . '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none">';
+    $izq = $lado === 'izq';
+    switch ($e['simbolo']) {
+        case 'flecha':       // hacia el lado al que migró el diente
+            $g .= $izq ? '<line x1="34" y1="20" x2="3" y2="20"/><polyline points="10,14 3,20 10,26"/>' : '<line x1="6" y1="20" x2="37" y2="20"/><polyline points="30,14 37,20 30,26"/>';
+            break;
+        case 'parentesis':   // espacio con el diente vecino
+            $g .= $izq ? '<path d="M 0 5 Q -6 20 0 35"/>' : '<path d="M 40 5 Q 46 20 40 35"/>';
+            break;
+        case 'letra':
+            $g .= '<text x="' . ($izq ? 6 : 34) . '" y="24" text-anchor="middle" font-size="11" font-weight="bold" fill="' . $c . '" stroke="none">' . $e['texto'] . '</text>';
+            break;
+        case 'arco':         // borde cervical de la cara
+            $g .= $lado === 'arriba' ? '<path d="M 5 3 Q 20 10 35 3"/>' : '<path d="M 5 37 Q 20 30 35 37"/>';
+            break;
     }
     return $g . '</g>';
 }
 
 /** Atributos de color de una cara según su hallazgo. */
-function estiloCaraSvg(?string $estado): string
+function estiloCaraSvg(?string $estado, string $sufijo = ''): string
 {
     if ($estado === null) {
         return 'fill="#ffffff" stroke="#6c757d" stroke-width="1"';
     }
     $e = ODONTOGRAMA_ESTADOS[$estado];
-    return 'fill="' . $e['relleno'] . '" stroke="' . ($e['borde'] ?? '#6c757d') . '" stroke-width="' . ($e['borde'] ? '2.5' : '1') . '"';
+    $relleno = str_replace(')', $sufijo . ')', $e['relleno']);
+    return 'fill="' . (str_starts_with($e['relleno'], 'url(') ? $relleno : $e['relleno']) . '" stroke="' . ($e['borde'] ?? '#6c757d') . '" stroke-width="' . ($e['borde'] ? '2.5' : '1') . '"';
 }
 
-/**
- * Un diente: 5 caras (la superior es vestibular en la arcada superior y lingual en la inferior; mesial va hacia
- * la línea media) y los símbolos del diente completo. En modo editable se incluyen todos los símbolos ocultos
- * para que la pantalla los muestre al marcar.
- */
-function dienteSvg(int $d, array $estado, bool $editable): string
+/** Qué cara queda en cada lado del dibujo de un diente. */
+function ladosDiente(int $d): array
 {
     $cuadrante = intdiv($d, 10);
     $superior = in_array($cuadrante, [1, 2, 5, 6], true);
     $mesialDerecha = in_array($cuadrante, [1, 4, 5, 8], true);   // mitad izquierda del dibujo: mesial hacia el centro
-    $caras = [
-        $superior ? 'vestibular' : 'lingual'  => '0,0 40,0 28,12 12,12',
-        $superior ? 'palatina' : 'vestibular' => '0,40 40,40 28,28 12,28',
-        $mesialDerecha ? 'distal' : 'mesial'  => '0,0 12,12 12,28 0,40',
-        $mesialDerecha ? 'mesial' : 'distal'  => '40,0 28,12 28,28 40,40',
+    return [
+        'arriba' => $superior ? 'vestibular' : 'lingual',
+        'abajo'  => $superior ? 'palatina' : 'vestibular',
+        'izq'    => $mesialDerecha ? 'distal' : 'mesial',
+        'der'    => $mesialDerecha ? 'mesial' : 'distal',
     ];
-    $svg = '<g class="od-diente" data-diente="' . $d . '">';
-    foreach ($caras as $cara => $puntos) {
+}
+
+/**
+ * Un diente: 5 caras (la superior es vestibular en la arcada superior y lingual en la inferior; mesial va hacia
+ * la línea media), los símbolos de los lados y los del diente completo.
+ */
+function dienteSvg(int $d, array $estado, string $sufijo = ''): string
+{
+    $lados = ladosDiente($d);
+    $puntos = ['arriba' => '0,0 40,0 28,12 12,12', 'abajo' => '0,40 40,40 28,28 12,28', 'izq' => '0,0 12,12 12,28 0,40', 'der' => '40,0 28,12 28,28 40,40'];
+    $svg = '<g class="od-diente" data-diente="' . $d . '"';
+    foreach ($lados as $lado => $cara) {
+        $svg .= ' data-' . $lado . '="' . $cara . '"';
+    }
+    $svg .= '>';
+    foreach ($lados as $lado => $cara) {
         $e = $estado['caras'][$d][$cara] ?? null;
-        $svg .= '<polygon class="od-cara" data-cara="' . $cara . '" points="' . $puntos . '" ' . estiloCaraSvg($e) . '><title>' . $d . ' ' . $cara . '</title></polygon>';
+        $svg .= '<polygon class="od-cara" data-cara="' . $cara . '" points="' . $puntos[$lado] . '" ' . estiloCaraSvg($e, $sufijo) . '><title>' . $d . ' ' . $cara . '</title></polygon>';
     }
     $e = $estado['caras'][$d]['oclusal'] ?? null;
-    $svg .= '<rect class="od-cara" data-cara="oclusal" x="12" y="12" width="16" height="16" ' . estiloCaraSvg($e) . '><title>' . $d . ' oclusal / incisal</title></rect>';
-    $actual = $estado['dientes'][$d] ?? null;
-    foreach (ODONTOGRAMA_ESTADOS as $codigo => $info) {
-        if ($info['tipo'] === 'diente' && ($editable || $codigo === $actual)) {
-            $svg .= simboloDienteSvg($codigo, $codigo !== $actual);
+    $svg .= '<rect class="od-cara" data-cara="oclusal" x="12" y="12" width="16" height="16" ' . estiloCaraSvg($e, $sufijo) . '><title>' . $d . ' oclusal / incisal</title></rect>';
+    foreach ($estado['bordes'][$d] ?? [] as $cara => $e) {
+        $svg .= simboloBordeSvg($e, array_search($cara, $lados, true));
+    }
+    foreach (array_keys(ODONTOGRAMA_ESTADOS) as $codigo) {   // en el orden del catálogo
+        if (in_array($codigo, $estado['dientes'][$d] ?? [], true)) {
+            $svg .= simboloDienteSvg($codigo);
         }
     }
     return $svg . '</g>';
@@ -254,10 +388,14 @@ function dienteSvg(int $d, array $estado, bool $editable): string
  */
 function odontogramaSvg(array $estado, bool $editable = false): string
 {
+    static $n = 0;
+    $sufijo = $editable ? '' : '-' . ++$n;
+    $estado += ['caras' => [], 'bordes' => [], 'dientes' => []];
     $paso = 46; $ancho = 16 * $paso + 24;
     $filas = $editable ? array_keys(ODONTOGRAMA_FILAS) : filasVisibles($estado['denticion']);
     $alto = count($filas) * 72 + 10;
-    $svg = '<svg class="od-svg" viewBox="0 0 ' . $ancho . ' ' . $alto . '" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:' . ($ancho + 40) . 'px;font-family:Arial,sans-serif">';
+    $svg = '<svg class="od-svg" viewBox="0 0 ' . $ancho . ' ' . $alto . '" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:' . ($ancho + 40) . 'px;font-family:Arial,sans-serif">'
+        . defsOdontogramaSvg($sufijo);
     $y = 6;
     foreach ($filas as $nombre) {
         $dientes = ODONTOGRAMA_FILAS[$nombre];
@@ -271,7 +409,7 @@ function odontogramaSvg(array $estado, bool $editable = false): string
             }
             $numY = $superior ? 10 : 62;
             $svg .= '<text x="' . ($x + 20) . '" y="' . $numY . '" text-anchor="middle" font-size="11" font-weight="bold" fill="#343a40">' . $d . '</text>';
-            $svg .= '<g transform="translate(' . $x . ',' . ($superior ? 16 : 4) . ')">' . dienteSvg($d, $estado, $editable) . '</g>';
+            $svg .= '<g transform="translate(' . $x . ',' . ($superior ? 16 : 4) . ')">' . dienteSvg($d, $estado, $sufijo) . '</g>';
         }
         $svg .= '</g>';
         $y += 72;
@@ -282,11 +420,69 @@ function odontogramaSvg(array $estado, bool $editable = false): string
 /** Muestra pequeña de una convención (para la leyenda y la paleta). */
 function muestraEstadoSvg(string $codigo): string
 {
+    static $n = 0;
+    $sufijo = '-m' . ++$n;
     $e = ODONTOGRAMA_ESTADOS[$codigo];
-    $interior = $e['tipo'] === 'cara'
-        ? '<rect x="0" y="0" width="40" height="40" fill="#fff" stroke="#6c757d"/><rect x="10" y="10" width="20" height="20" ' . estiloCaraSvg($codigo) . '/>'
-        : '<rect x="0" y="0" width="40" height="40" fill="#fff" stroke="#6c757d"/>' . simboloDienteSvg($codigo);
+    $base = '<rect x="0" y="0" width="40" height="40" fill="#fff" stroke="#6c757d"/>';
+    $interior = match ($e['tipo']) {
+        'cara'   => defsOdontogramaSvg($sufijo) . $base . '<rect x="10" y="10" width="20" height="20" ' . estiloCaraSvg($codigo, $sufijo) . '/>',
+        'borde'  => $base . simboloBordeSvg($codigo, in_array('mesial', $e['caras'], true) ? 'der' : 'arriba'),
+        default  => $base . simboloDienteSvg($codigo),
+    };
     return '<svg viewBox="-6 -6 52 52" width="26" height="26" xmlns="http://www.w3.org/2000/svg">' . $interior . '</svg>';
+}
+
+/** Dónde se marca, en palabras (ayuda de la paleta y aviso de cara no permitida). */
+function dondeSeMarcaOdontograma(string $codigo): string
+{
+    $e = ODONTOGRAMA_ESTADOS[$codigo];
+    if ($e['tipo'] === 'diente') {
+        return 'en cualquier parte del diente';
+    }
+    return ($e['caras'] ?? null) === OD_LATERALES ? 'en la cara mesial o distal'
+        : (($e['caras'] ?? null) === OD_CERVICALES ? 'en la cara vestibular, palatina o lingual' : 'en cualquiera de las 5 caras');
+}
+
+/** Paleta de la pantalla de la historia, agrupada. */
+function paletaOdontogramaHtml(string $marcada = 'caries'): string
+{
+    $h = '<div class="d-flex flex-wrap align-items-center mb-1" style="gap:4px">'
+        . '<label class="btn btn-sm btn-outline-secondary mb-0 d-inline-flex align-items-center od-opcion" style="gap:4px">'
+        . '<input type="radio" name="dental_status" value="borrar" class="d-none"><i class="fas fa-eraser"></i> Borrar</label></div>';
+    foreach (ODONTOGRAMA_GRUPOS as $grupo => [$titulo, $color]) {
+        $h .= '<div class="small font-weight-bold ' . $color . ' mt-2 mb-1">' . $titulo . '</div><div class="d-flex flex-wrap" style="gap:4px">';
+        foreach (ODONTOGRAMA_ESTADOS as $codigo => $e) {
+            if ($e['grupo'] !== $grupo || ($e['paleta'] ?? true) === false) {
+                continue;
+            }
+            $activa = $codigo === $marcada;
+            $h .= '<label class="btn btn-sm btn-outline-secondary mb-0 d-inline-flex align-items-center od-opcion' . ($activa ? ' active' : '') . '" style="gap:4px" title="Se marca ' . dondeSeMarcaOdontograma($codigo) . '">'
+                . '<input type="radio" name="dental_status" value="' . $codigo . '" class="d-none"' . ($activa ? ' checked' : '') . '>' . muestraEstadoSvg($codigo) . ' ' . htmlspecialchars($e['nombre']) . '</label>';
+        }
+        $h .= '</div>';
+    }
+    return $h;
+}
+
+/** Datos para el editor de la pantalla: catálogo, filas, marcas iniciales y los dibujos de cada símbolo. */
+function datosEditorOdontograma(array $estado): array
+{
+    $simbolos = [];
+    $bordes = [];
+    foreach (ODONTOGRAMA_ESTADOS as $codigo => $e) {
+        if ($e['tipo'] === 'diente') {
+            $simbolos[$codigo] = simboloDienteSvg($codigo);
+        } elseif ($e['tipo'] === 'borde') {
+            foreach (['arriba', 'abajo', 'izq', 'der'] as $lado) {
+                $bordes[$codigo][$lado] = simboloBordeSvg($codigo, $lado);
+            }
+        }
+    }
+    $estados = [];
+    foreach (ODONTOGRAMA_ESTADOS as $codigo => $e) {
+        $estados[$codigo] = $e + ['caras_permitidas' => carasPermitidasOdontograma($codigo), 'donde' => dondeSeMarcaOdontograma($codigo)];
+    }
+    return ['estados' => $estados, 'filas' => ODONTOGRAMA_FILAS, 'inicial' => registrosOdontograma($estado), 'simbolos' => $simbolos, 'bordes' => $bordes];
 }
 
 /** Tabla HTML con los índices COP y ceo. */
@@ -304,22 +500,32 @@ function indicesOdontogramaHtml(array $ind): string
     return $h . '</tbody></table>';
 }
 
-/** Leyenda de convenciones. */
-function leyendaOdontogramaHtml(): string
+/** Leyenda de convenciones. Con $estado, solo las que aparecen en ese odontograma. */
+function leyendaOdontogramaHtml(?array $estado = null): string
 {
+    $usados = null;
+    if ($estado !== null) {
+        $usados = [];
+        foreach (registrosOdontograma($estado + ['caras' => [], 'bordes' => [], 'dientes' => []]) as $f) {
+            $usados[$f['estado']] = true;
+        }
+    }
     $h = '<div class="d-flex flex-wrap small od-leyenda" style="gap:4px 14px">';
     foreach (ODONTOGRAMA_ESTADOS as $codigo => $e) {
-        $h .= '<span class="d-inline-flex align-items-center" style="gap:4px">' . muestraEstadoSvg($codigo) . htmlspecialchars($e['nombre']) . '</span>';
+        if ($usados === null ? ($e['paleta'] ?? true) : isset($usados[$codigo])) {
+            $h .= '<span class="d-inline-flex align-items-center" style="gap:4px">' . muestraEstadoSvg($codigo) . htmlspecialchars($e['nombre']) . '</span>';
+        }
     }
     return $h . '</div>';
 }
 
-/** Vista de solo lectura: dibujo, índices y leyenda. */
+/** Vista de solo lectura: dibujo, índices y leyenda de las convenciones usadas. */
 function odontogramaSoloLecturaHtml(array $filas, string $denticionDefecto = 'permanente'): string
 {
     $estado = estadoOdontograma($filas, $denticionDefecto);
     $etiqueta = ['permanente' => 'Dentición permanente', 'temporal' => 'Dentición temporal', 'mixta' => 'Dentición mixta'][$estado['denticion']];
+    $hayMarcas = $estado['caras'] || $estado['bordes'] || $estado['dientes'];
     return '<div class="od-lectura"><div class="small text-muted mb-1">' . $etiqueta . '</div>' . odontogramaSvg($estado)
         . '<div class="table-responsive mt-2">' . indicesOdontogramaHtml(indicesOdontograma($estado)) . '</div>'
-        . '<details class="mt-2"><summary class="small text-muted">Convenciones</summary><div class="mt-1">' . leyendaOdontogramaHtml() . '</div></details></div>';
+        . ($hayMarcas ? '<div class="mt-2"><div class="small text-muted mb-1">Convenciones usadas</div>' . leyendaOdontogramaHtml($estado) . '</div>' : '') . '</div>';
 }

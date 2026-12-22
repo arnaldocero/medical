@@ -696,9 +696,6 @@ $campos_formato  = $formato['campos'];
                                 $stmtOdAnt->execute([$datos['paciente_id']]);
                                 $odAnterior = $stmtOdAnt->fetchAll(PDO::FETCH_ASSOC);
                                 $odEstado = estadoOdontograma($odAnterior, denticionPorEdad($edad));
-                                $odInicial = [['diente' => 0, 'cara' => 'denticion', 'estado' => $odEstado['denticion']]];
-                                foreach ($odEstado['dientes'] as $d => $e) { $odInicial[] = ['diente' => $d, 'cara' => 'diente', 'estado' => $e]; }
-                                foreach ($odEstado['caras'] as $d => $cs) { foreach ($cs as $c => $e) { $odInicial[] = ['diente' => $d, 'cara' => $c, 'estado' => $e]; } }
                             ?>
                             <div class="tab-pane fade" id="tab-odontograma" role="tabpanel">
                                 <?php if ($odAnterior): ?>
@@ -718,27 +715,18 @@ $campos_formato  = $formato['campos'];
 
                                 <div class="card card-outline card-warning mb-3 shadow-sm">
                                     <div class="card-body p-2">
-                                        <div class="small font-weight-bold text-secondary mb-1">1. Elija la convención · 2. Haga clic en la cara del diente (o en cualquier parte del diente para los símbolos del diente completo)</div>
-                                        <div class="d-flex flex-wrap" id="od-paleta" style="gap:4px">
-                                            <label class="btn btn-sm btn-outline-secondary mb-0 d-inline-flex align-items-center od-opcion" style="gap:4px">
-                                                <input type="radio" name="dental_status" value="borrar" class="d-none"><i class="fas fa-eraser"></i> Borrar
-                                            </label>
-                                            <?php foreach (ODONTOGRAMA_ESTADOS as $codigo => $e): ?>
-                                            <label class="btn btn-sm btn-outline-secondary mb-0 d-inline-flex align-items-center od-opcion<?= $codigo === 'caries' ? ' active' : '' ?>" style="gap:4px" title="<?= $e['tipo'] === 'cara' ? 'Se marca por cara' : 'Se marca en el diente completo' ?>">
-                                                <input type="radio" name="dental_status" value="<?= $codigo ?>" class="d-none"<?= $codigo === 'caries' ? ' checked' : '' ?>><?= muestraEstadoSvg($codigo) ?> <?= htmlspecialchars($e['nombre']) ?>
-                                            </label>
-                                            <?php endforeach; ?>
-                                        </div>
+                                        <div class="small font-weight-bold text-secondary mb-1">1. Elija la convención · 2. Haga clic en la cara del diente (los símbolos del diente completo, en cualquier parte). Un diente puede tener varias marcas; un segundo clic con la misma marca la quita.</div>
+                                        <div id="od-paleta"><?= paletaOdontogramaHtml() ?></div>
                                     </div>
                                 </div>
 
                                 <div class="border rounded bg-white p-2 shadow-sm text-center" id="od-editor" style="overflow-x:auto">
                                     <?= odontogramaSvg($odEstado, true) ?>
                                 </div>
-                                <div class="small text-muted mt-1"><span class="text-danger font-weight-bold">Rojo</span>: lesión o tratamiento por hacer · <span class="text-primary font-weight-bold">Azul</span>: tratamiento realizado. La cara superior es vestibular en la arcada superior y lingual en la inferior; mesial va hacia la línea media.</div>
+                                <div class="small text-muted mt-1"><span class="text-danger font-weight-bold">Rojo</span>: lesión o tratamiento por hacer · <span class="text-primary font-weight-bold">Azul</span>: lo que el diente ya tiene (la resina, en verde). La cara superior es vestibular en la arcada superior y lingual en la inferior; mesial va hacia la línea media.</div>
 
                                 <div class="table-responsive mt-3" id="od-indices"><?= indicesOdontogramaHtml(indicesOdontograma($odEstado)) ?></div>
-                                <script>window.ODONTOGRAMA = { estados: <?= json_encode(ODONTOGRAMA_ESTADOS, JSON_UNESCAPED_UNICODE) ?>, filas: <?= json_encode(ODONTOGRAMA_FILAS) ?>, inicial: <?= json_encode($odInicial) ?> };</script>
+                                <script>window.ODONTOGRAMA = <?= json_encode(datosEditorOdontograma($odEstado), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;</script>
                                 <div class="form-group mt-4">
                                     <label><i class="fas fa-notes-medical"></i> Hallazgos Clínicos y Plan Odontológico General</label>
                                     <textarea name="observaciones_odontograma" class="form-control" rows="3" placeholder="Ej: Se observa caries penetrante en pieza 16 que requiere endodoncia. Profilaxis requerida..."></textarea>

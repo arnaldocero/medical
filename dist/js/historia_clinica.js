@@ -464,23 +464,34 @@ $(document).ready(function() {
     // ==========================================
     if (window.ODONTOGRAMA && $('#od-editor').length) {
         const OD = window.ODONTOGRAMA;
-        const od = { denticion: 'permanente', caras: {}, dientes: {} };
+        // dientes: [d] = lista de símbolos del diente completo; caras y bordes: [d][cara] = marca
+        const od = { denticion: 'permanente', caras: {}, bordes: {}, dientes: {} };
         OD.inicial.forEach(r => {
             if (r.cara === 'denticion') od.denticion = r.estado;
-            else if (r.cara === 'diente') od.dientes[r.diente] = r.estado;
-            else (od.caras[r.diente] = od.caras[r.diente] || {})[r.cara] = r.estado;
+            else if (r.cara === 'diente') (od.dientes[r.diente] = od.dientes[r.diente] || []).push(r.estado);
+            else (OD.estados[r.estado].tipo === 'borde' ? (od.bordes[r.diente] = od.bordes[r.diente] || {}) : (od.caras[r.diente] = od.caras[r.diente] || {}))[r.cara] = r.estado;
         });
         const filasVisibles = { permanente: ['permanente_superior', 'permanente_inferior'], temporal: ['temporal_superior', 'temporal_inferior'],
             mixta: ['permanente_superior', 'temporal_superior', 'temporal_inferior', 'permanente_inferior'] };
+        const orden = Object.keys(OD.estados);
+        const exclusiva = d => (od.dientes[d] || []).find(e => OD.estados[e].exclusivo);
 
         function pintarCara($cara, estado) {
             const e = estado ? OD.estados[estado] : null;
             $cara.attr({ fill: e ? e.relleno : '#ffffff', stroke: e && e.borde ? e.borde : '#6c757d', 'stroke-width': e && e.borde ? 2.5 : 1 });
         }
+        // Caras, lados y símbolos de un diente (los dibujos vienen de config/odontograma.php)
         function pintarDiente(d) {
             const $g = $('#od-editor .od-diente[data-diente="' + d + '"]');
-            $g.find('.od-simbolo').hide();
-            if (od.dientes[d]) $g.find('.od-simbolo[data-estado="' + od.dientes[d] + '"]').show();
+            $g.find('.od-cara').each(function () { pintarCara($(this), (od.caras[d] || {})[$(this).data('cara')] || null); });
+            $g.find('.od-simbolo').remove();
+            let html = '';
+            Object.keys(od.bordes[d] || {}).forEach(cara => {
+                const lado = ['arriba', 'abajo', 'izq', 'der'].find(l => $g.attr('data-' + l) === cara);
+                if (lado) html += OD.bordes[od.bordes[d][cara]][lado];
+            });
+            (od.dientes[d] || []).slice().sort((a, b) => orden.indexOf(a) - orden.indexOf(b)).forEach(e => { html += OD.simbolos[e]; });
+            $g[0].insertAdjacentHTML('beforeend', html);
         }
         // Filas de la dentición elegida, en orden y sin huecos
         function mostrarFilas() {
@@ -498,12 +509,11 @@ $(document).ready(function() {
         // Índices COP / ceo (misma regla que indicesOdontograma() en config/odontograma.php)
         function calcularIndices() {
             const vacio = () => ({ sanos: 0, C: 0, Cnc: 0, O: 0, P: 0, Ort: 0 });
-            const res = { COP: vacio(), ceo: vacio() }, orden = ['Ort', 'X', 'P', 'C', 'Cnc', 'O'];
+            const res = { COP: vacio(), ceo: vacio() }, prioridad = ['Ort', 'X', 'P', 'C', 'Cnc', 'O'];
             filasVisibles[od.denticion].forEach(fila => OD.filas[fila].forEach(d => {
-                const clases = [];
-                if (od.dientes[d]) clases.push(OD.estados[od.dientes[d]].clase);
-                Object.values(od.caras[d] || {}).forEach(e => clases.push(OD.estados[e].clase));
-                const clase = orden.find(c => clases.indexOf(c) > -1) || 'sanos';
+                const marcas = (od.dientes[d] || []).concat(Object.values(od.caras[d] || {}), Object.values(od.bordes[d] || {}));
+                const clases = marcas.map(e => OD.estados[e].clase);
+                const clase = prioridad.find(c => clases.indexOf(c) > -1) || 'sanos';
                 if (clase !== 'X') res[d >= 51 ? 'ceo' : 'COP'][clase]++;
             }));
             Object.keys(res).forEach(k => {
@@ -514,10 +524,14 @@ $(document).ready(function() {
         }
         function sincronizar() {
             const datos = [{ diente: 0, cara: 'denticion', estado: od.denticion }];
-            Object.keys(od.dientes).forEach(d => datos.push({ diente: +d, cara: 'diente', estado: od.dientes[d] }));
-            Object.keys(od.caras).forEach(d => Object.keys(od.caras[d]).forEach(c => datos.push({ diente: +d, cara: c, estado: od.caras[d][c] })));
+            Object.keys(od.dientes).forEach(d => od.dientes[d].forEach(e => datos.push({ diente: +d, cara: 'diente', estado: e })));
+            [od.caras, od.bordes].forEach(g => Object.keys(g).forEach(d => Object.keys(g[d]).forEach(c => datos.push({ diente: +d, cara: c, estado: g[d][c] }))));
             $('#odontograma_json').val(JSON.stringify(datos));
             calcularIndices();
+        }
+        // Quita la marca de "el diente no está" cuando se registra algo en él
+        function quitarExclusiva(d) {
+            if (exclusiva(d)) delete od.dientes[d];
         }
 
         $('#od-paleta').on('click', '.od-opcion', function () {
@@ -527,17 +541,34 @@ $(document).ready(function() {
         $('#od-editor').on('click', '.od-cara', function () {
             const d = +$(this).closest('.od-diente').data('diente'), cara = $(this).data('cara');
             const estado = $('input[name="dental_status"]:checked').val() || 'caries';
+            const info = OD.estados[estado];
             if (estado === 'borrar') {
-                if (od.caras[d] && od.caras[d][cara]) { delete od.caras[d][cara]; pintarCara($(this), null); }
-                else { delete od.dientes[d]; pintarDiente(d); }
-            } else if (OD.estados[estado].tipo === 'diente') {
-                if (od.dientes[d] === estado) delete od.dientes[d]; else od.dientes[d] = estado;   // segundo clic lo quita
-                pintarDiente(d);
+                if (od.caras[d] && od.caras[d][cara]) delete od.caras[d][cara];
+                else if (od.bordes[d] && od.bordes[d][cara]) delete od.bordes[d][cara];
+                else delete od.dientes[d];
+            } else if (info.tipo === 'diente') {
+                const lista = od.dientes[d] || [];
+                if (lista.indexOf(estado) > -1) {
+                    od.dientes[d] = lista.filter(e => e !== estado);   // segundo clic lo quita
+                } else if (info.exclusivo) {
+                    od.dientes[d] = [estado]; delete od.caras[d]; delete od.bordes[d];   // el diente no está: nada más aplica
+                } else {
+                    quitarExclusiva(d);
+                    od.dientes[d] = (od.dientes[d] || []).concat(estado);
+                }
+                if (od.dientes[d] && !od.dientes[d].length) delete od.dientes[d];
             } else {
-                od.caras[d] = od.caras[d] || {};
-                if (od.caras[d][cara] === estado) { delete od.caras[d][cara]; pintarCara($(this), null); }
-                else { od.caras[d][cara] = estado; pintarCara($(this), estado); }
+                if (info.caras_permitidas.indexOf(cara) === -1) {
+                    Swal.fire({ toast: true, position: 'top-end', icon: 'info', timer: 3500, showConfirmButton: false,
+                        title: `«${info.nombre}» se marca ${info.donde}.` });
+                    return;
+                }
+                const grupo = info.tipo === 'borde' ? od.bordes : od.caras;
+                grupo[d] = grupo[d] || {};
+                if (grupo[d][cara] === estado) delete grupo[d][cara];
+                else { grupo[d][cara] = estado; quitarExclusiva(d); }
             }
+            pintarDiente(d);
             sincronizar();
         });
         $('#od-denticion').on('click', 'button', function () {
@@ -549,9 +580,9 @@ $(document).ready(function() {
             Swal.fire({ title: '¿Limpiar el odontograma?', text: 'Se quitan todas las marcas de esta atención.', icon: 'warning', showCancelButton: true,
                 confirmButtonText: 'Sí, limpiar', cancelButtonText: 'Cancelar' }).then(r => {
                 if (!r.isConfirmed) return;
-                od.caras = {}; od.dientes = {};
+                od.caras = {}; od.bordes = {}; od.dientes = {};
                 $('#od-editor .od-cara').each(function () { pintarCara($(this), null); });
-                $('#od-editor .od-simbolo').hide();
+                $('#od-editor .od-simbolo').remove();
                 sincronizar();
             });
         });
